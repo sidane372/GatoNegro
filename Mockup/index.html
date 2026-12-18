@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Gato Negro — Sistema de gestión de pedidos y ventas</title>
+<meta name="claude:search" content="Documento interactivo del proyecto de un sistema web (Laravel, MVC, MySQL) para gestionar pedidos, cocina, caja y ventas de un restaurante llamado El Gato Negro. Resume roles, módulos, modelo de datos, estados, seguridad, etapas y pruebas, e incluye una demo con mozo, cocina, caja y administrador. Estilo oscuro con dorado discreto; similar a un punto de venta (POS) o una especificación de producto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0c0c0d; --char:#17171a; --char2:#212125; --char3:#2c2c31; --line:#34343a;
+  --cream:#f3ecdd; --muted:#a39d90; --gold:#c9a45c; --gold-d:#8f7438;
+  --red:#ff6b61; --green:#4cc38a; --amber:#e8b44a;
+  --serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--ink);color:var(--cream);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.1;margin:0}
+a{color:var(--gold)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+section{padding:72px 0;border-top:1px solid var(--line)}
+.eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:10px}
+h2{font-size:clamp(30px,4vw,44px);margin-bottom:14px}
+.lead{color:var(--muted);max-width:68ch;margin:0 0 36px;font-size:17px}
+h3{font-size:24px;margin-bottom:8px}
+
+/* nav */
+nav.top{position:sticky;top:0;z-index:50;background:rgba(12,12,13,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:20px;height:56px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:22px;font-weight:700;color:var(--cream);text-decoration:none;white-space:nowrap}
+.links{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-left:auto}
+.links a{color:var(--muted);text-decoration:none;font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap}
+.links a:hover{color:var(--cream);background:var(--char2)}
+
+/* hero */
+.hero{padding:88px 0 64px;border-top:0;background:radial-gradient(900px 400px at 85% -10%,rgba(201,164,92,.16),transparent 60%)}
+.hero h1{font-size:clamp(44px,7vw,84px);letter-spacing:-.01em}
+.hero h1 em{color:var(--gold);font-style:italic}
+.hero p{font-size:19px;color:var(--muted);max-width:62ch;margin:22px 0 28px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--char);padding:5px 12px;border-radius:99px;font-size:13px;color:var(--cream)}
+.chip.g{border-color:var(--gold-d);color:var(--gold)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:44px}
+.stat{background:var(--char);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stat b{font:600 44px/1 var(--serif);color:var(--gold);display:block}
+.stat span{font-size:13px;color:var(--muted)}
+
+/* flow */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:8px}
+.node{background:var(--char);border:1px solid var(--line);border-radius:14px;padding:18px;position:relative;margin-right:28px}
+.node:last-child{margin-right:0}
+.node:not(:last-child)::after{content:"→";position:absolute;right:-26px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:20px}
+.node .n{font:600 13px var(--sans);color:var(--gold)}
+.node h3{font-size:26px;margin:2px 0 6px}
+.node p{margin:0;font-size:14px;color:var(--muted)}
+
+/* cards & grids */
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--char);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+.card h4{margin:0 0 6px;font-size:15px;font-weight:600}
+.card p{margin:0;color:var(--muted);font-size:14px}
+ul.ticks{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ul.ticks li{padding-left:22px;position:relative;font-size:15px}
+ul.ticks li::before{content:"";position:absolute;left:0;top:.62em;width:8px;height:8px;border-radius:2px;background:var(--gold)}
+ul.ticks.no li::before{background:var(--red);border-radius:50%}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tab{background:var(--char);border:1px solid var(--line);padding:8px 16px;border-radius:99px;font-size:14px;font-weight:500;color:var(--muted)}
+.tab[aria-selected=true]{background:var(--gold);border-color:var(--gold);color:#1a1405;font-weight:600}
+.tab:hover:not([aria-selected=true]){color:var(--cream);border-color:var(--gold-d)}
+
+/* accordion */
+details.acc{background:var(--char);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+details.acc summary{list-style:none;cursor:pointer;padding:18px 20px;display:flex;align-items:center;gap:14px;font:600 24px var(--serif)}
+details.acc summary::-webkit-details-marker{display:none}
+details.acc summary .num{font:600 12px var(--sans);color:var(--gold);border:1px solid var(--gold-d);border-radius:6px;padding:2px 7px}
+details.acc summary::after{content:"+";margin-left:auto;color:var(--gold);font:400 26px var(--sans)}
+details.acc[open] summary::after{content:"–"}
+details.acc .body{padding:0 20px 20px;display:grid;gap:18px;grid-template-columns:repeat(2,1fr)}
+details.acc .body h4{margin:0 0 8px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+ol.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+ol.steps li::marker{color:var(--gold);font-weight:600}
+
+/* code */
+pre{background:#101012;border:1px solid var(--line);border-radius:12px;padding:18px;overflow:auto;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#d9d2c0;margin:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:var(--char2);padding:1px 6px;border-radius:5px}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.r,th.r{text-align:right}
+.tblwrap{overflow-x:auto;background:var(--char);border:1px solid var(--line);border-radius:14px;padding:6px 10px}
+
+/* status */
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid}
+.pill.red{color:var(--red);border-color:rgba(255,107,97,.45);background:rgba(255,107,97,.1)}
+.pill.green{color:var(--green);border-color:rgba(76,195,138,.45);background:rgba(76,195,138,.1)}
+.pill.amber{color:var(--amber);border-color:rgba(232,180,74,.45);background:rgba(232,180,74,.1)}
+.pill.gray{color:var(--muted);border-color:var(--line);background:var(--char2)}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+
+/* data model */
+.ent{border-left:3px solid var(--gold)}
+.ent h4{font:600 22px var(--serif);margin:0 0 4px}
+.ent .rel{font-size:13px;color:var(--gold);margin-top:8px}
+
+/* timeline */
+.tl{display:grid;gap:0;counter-reset:e}
+.tl .it{display:grid;grid-template-columns:48px 1fr;gap:16px;padding-bottom:22px;position:relative}
+.tl .it::before{content:"";position:absolute;left:23px;top:44px;bottom:0;width:1px;background:var(--line)}
+.tl .it:last-child::before{display:none}
+.tl .b{width:46px;height:46px;border-radius:50%;border:1px solid var(--gold-d);background:var(--char);display:grid;place-items:center;font:600 22px var(--serif);color:var(--gold)}
+.tl .it h4{margin:6px 0 2px;font-size:16px}
+.tl .it p{margin:0;color:var(--muted);font-size:14px}
+
+/* checklist */
+.prog{height:8px;background:var(--char2);border-radius:99px;overflow:hidden;margin:6px 0 20px}
+.prog i{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
+.chk{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:var(--char);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.chk .bx{flex:none;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--gold-d);display:grid;place-items:center;font-size:14px;color:#1a1405;margin-top:1px}
+.chk[aria-pressed=true]{border-color:var(--gold-d)}
+.chk[aria-pressed=true] .bx{background:var(--gold);border-color:var(--gold)}
+.chk[aria-pressed=true] span.t{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--gold-d)}
+.chk .k{font:600 12px var(--sans);color:var(--gold);flex:none;width:22px;margin-top:3px}
+
+.callout{background:linear-gradient(135deg,rgba(201,164,92,.14),rgba(201,164,92,.04));border:1px solid var(--gold-d);border-radius:16px;padding:24px}
+.callout h3{color:var(--gold)}
+.btn{background:var(--gold);color:#1a1405;border:0;font-weight:600;padding:10px 18px;border-radius:10px;font-size:14px}
+.btn:hover{filter:brightness(1.08)}
+.btn.sec{background:transparent;color:var(--cream);border:1px solid var(--line)}
+.btn.sec:hover{border-color:var(--gold-d)}
+.btn.sm{padding:6px 12px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.4;cursor:not-allowed;filter:none}
+.btn.danger{background:transparent;color:var(--red);border:1px solid rgba(255,107,97,.4)}
+
+/* ============ DEMO ============ */
+#demoapp{background:var(--char);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.demobar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:var(--ink);border-bottom:1px solid var(--line)}
+.demobar .who{margin-left:auto;font-size:13px;color:var(--muted)}
+.demobody{padding:18px;min-height:520px}
+.hint{font-size:13px;color:var(--muted);background:var(--char2);border-radius:10px;padding:10px 14px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hint b{color:var(--gold)}
+.mozo{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+.mesas{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:16px}
+.mesa{background:var(--char2);border:1.5px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;line-height:1.25}
+.mesa b{font:600 22px var(--serif);display:block}
+.mesa small{font-size:11px;color:var(--muted)}
+.mesa.ocu{border-color:rgba(232,180,74,.55)}
+.mesa.ocu small{color:var(--amber)}
+.mesa[aria-pressed=true]{border-color:var(--gold);background:rgba(201,164,92,.16)}
+.cats{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.prod{background:var(--char2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.prod .ph{height:64px;background:repeating-linear-gradient(135deg,var(--char3) 0 8px,var(--char2) 8px 16px);display:grid;place-items:center;color:var(--muted);font-size:11px}
+.prod .in{padding:10px 12px;display:flex;flex-direction:column;gap:2px;flex:1}
+.prod .nm{font-weight:600;font-size:14px}
+.prod .pr{color:var(--gold);font-weight:600}
+.prod button{margin-top:8px}
+.prod.off{opacity:.55}
+.panel{background:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px;align-self:start;position:sticky;top:70px}
+.panel h4{margin:0 0 10px;font:600 22px var(--serif)}
+.line{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.line .q{display:flex;align-items:center;gap:6px}
+.line .q button{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--char2);line-height:1}
+.line input{grid-column:1/-1;background:var(--char2);border:1px solid var(--line);border-radius:8px;color:var(--cream);padding:6px 10px;font:13px var(--sans);width:100%}
+.tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding:12px 0}
+.tot span:last-child{color:var(--gold)}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:26px 10px;border:1px dashed var(--line);border-radius:12px}
+.small{font-size:12px;color:var(--muted)}
+.mini{font-size:13px;color:var(--muted);margin:2px 0}
+
+.kan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.col h4{font:600 22px var(--serif);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.col h4 span.c{font:600 12px var(--sans);background:var(--char3);border-radius:99px;padding:1px 9px;color:var(--muted)}
+.tk{background:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.tk .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.tk .hd b{font-size:15px}
+.tk .li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.tk .li .o{grid-column:1/-1;font-size:12px;color:var(--amber)}
+.add{font-size:11px;font-weight:700;background:var(--gold);color:#1a1405;border-radius:5px;padding:1px 6px;margin-left:6px}
+
+.cj{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px}
+.search{background:var(--char2);border:1px solid var(--line);border-radius:10px;color:var(--cream);padding:9px 12px;font:14px var(--sans);width:100%;margin-bottom:12px}
+tr.sel td{background:rgba(201,164,92,.1)}
+tr.row{cursor:pointer}
+tr.row:hover td{background:var(--char2)}
+.fld{display:grid;gap:4px;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.fld select,.fld input{background:var(--char2);border:1px solid var(--line);border-radius:8px;color:var(--cream);padding:8px 10px;font:14px var(--sans);width:100%}
+.err{color:var(--red);font-size:13px;margin:0 0 8px}
+.sw{width:44px;height:24px;border-radius:99px;border:1px solid var(--line);background:var(--char3);position:relative;padding:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:left .15s}
+.sw[aria-checked=true]{background:rgba(76,195,138,.25);border-color:rgba(76,195,138,.6)}
+.sw[aria-checked=true]::after{left:22px;background:var(--green)}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:grid;place-items:center;z-index:100;padding:20px}
+.ticket{background:#f7f2e6;color:#1b1b1d;width:100%;max-width:340px;border-radius:6px;padding:22px 20px;font:13px/1.5 ui-monospace,Menlo,monospace;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:90vh;overflow:auto}
+.ticket h5{font:700 22px var(--serif);text-align:center;margin:0}
+.ticket .c{text-align:center}
+.ticket hr{border:0;border-top:1px dashed #8a8472;margin:10px 0}
+.ticket .rw{display:flex;justify-content:space-between;gap:10px}
+.ticket .warn{background:#e9dfc4;border-radius:4px;padding:8px;font-size:11px;margin-top:10px;text-align:center}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--cream);color:#1b1b1d;padding:10px 18px;border-radius:10px;font-size:14px;font-weight:500;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+#toast.bad{background:var(--red);color:#2a0b08}
+
+footer{padding:40px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+
+@media(max-width:980px){
+  .g3,.g4{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}
+  .flow{grid-template-columns:1fr 1fr;gap:14px}.node{margin-right:0}.node::after{display:none}
+  .mozo,.cj{grid-template-columns:1fr}.panel{position:static}.kan{grid-template-columns:1fr}
+  details.acc .body{grid-template-columns:1fr}
+}
+@media(max-width:620px){
+  .g2,.g3,.g4,.flow{grid-template-columns:1fr}
+  .mesas{grid-template-columns:repeat(3,1fr)}
+  .links{display:none}
+  section{padding:52px 0}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#resumen">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4l7 5h8l7-5v13c0 6-5 11-11 11S5 23 5 17z" fill="#1d1d20" stroke="#c9a45c" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="11.5" cy="16" rx="2.2" ry="3" fill="#c9a45c"/><ellipse cx="20.5" cy="16" rx="2.2" ry="3" fill="#c9a45c"/><path d="M16 20v2M14 23c1 1 3 1 4 0" stroke="#c9a45c" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>
+      El Gato Negro
+    </a>
+    <div class="links">
+      <a href="#roles">Roles</a><a href="#demo">Demo</a><a href="#modulos">Módulos</a><a href="#arquitectura">Arquitectura</a><a href="#datos">Datos</a><a href="#estados">Estados</a><a href="#seguridad">Seguridad</a><a href="#etapas">Etapas</a><a href="#pruebas">Pruebas</a><a href="#prompt">Prompt</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="resumen">
+  <div class="wrap">
+    <div class="eyebrow">Proyecto · Laravel · MVC</div>
+    <h1>Gestión de pedidos y ventas para <em>El Gato Negro</em></h1>
+    <p>Un sistema web que reemplaza el registro manual de pedidos en papel: el mozo registra, cocina prepara, caja cobra y el administrador supervisa, todo sobre el mismo pedido y una base de datos real.</p>
+    <div class="chips">
+      <span class="chip g">PHP + Laravel</span><span class="chip g">Blade</span><span class="chip g">MySQL / MariaDB</span><span class="chip">Arquitectura MVC</span><span class="chip">CSS responsive</span><span class="chip">JavaScript</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>4</b><span>roles con permisos propios</span></div>
+      <div class="stat"><b>9</b><span>entidades mínimas del modelo</span></div>
+      <div class="stat"><b>9</b><span>etapas de desarrollo</span></div>
+      <div class="stat"><b>17</b><span>criterios de aceptación</span></div>
+    </div>
+  </div>
+</header>
+
+<section style="padding-top:56px">
+  <div class="wrap">
+    <div class="eyebrow">Flujo operativo</div>
+    <h2>Un pedido, un identificador, cuatro pantallas</h2>
+    <p class="lead">El flujo se inspira en restaurantes como El Rinconcito Huanuqueño; la identidad visual es propia. El pedido conserva su identificador (<code>PED-000001</code>) en todos los módulos: nunca se crean copias separadas para cocina y caja.</p>
+    <div class="flow">
+      <div class="node"><div class="n">01 · MOZO</div><h3>Registra</h3><p>Elige mesa, agrega productos con cantidades y observaciones, y envía el pedido.</p></div>
+      <div class="node"><div class="n">02 · COCINA</div><h3>Prepara</h3><p>Ve el pedido al instante: pendiente, en preparación o listo. Las adiciones se marcan.</p></div>
+      <div class="node"><div class="n">03 · CAJA</div><h3>Cobra</h3><p>Consulta el mismo pedido, registra el pago y habilita el comprobante.</p></div>
+      <div class="node"><div class="n">04 · ADMIN</div><h3>Supervisa</h3><p>Gestiona catálogo, mesas y usuarios, y consulta el historial de ventas.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="roles">
+  <div class="wrap">
+    <div class="eyebrow">Usuarios y permisos</div>
+    <h2>Cuatro roles, cada uno con su panel</h2>
+    <p class="lead">Autenticación y autorización por rol: ningún usuario entra a módulos que no le corresponden. Las cuentas de usuario se crean cuando se definan sus datos; el sistema no inventa usuarios ni contraseñas de prueba.</p>
+    <div class="tabs" role="tablist" id="roletabs"></div>
+    <div class="grid g2" id="roleview"></div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <div class="eyebrow">Demo interactiva</div>
+    <h2>Prueba el flujo completo</h2>
+    <p class="lead">Simulación en tu navegador con <b>datos de ejemplo</b> (los productos y precios son ilustrativos; en el sistema real los define el administrador y se leen de la base de datos). Registra un pedido como mozo, prepáralo en cocina y cóbralo en caja: los tres paneles comparten el mismo pedido.</p>
+    <div id="demoapp"></div>
+  </div>
+</section>
+
+<section id="modulos">
+  <div class="wrap">
+    <div class="eyebrow">Módulos</div>
+    <h2>Qué hace cada parte del sistema</h2>
+    <p class="lead">Resumen de los requisitos funcionales del proyecto, módulo por módulo.</p>
+
+    <details class="acc" open>
+      <summary><span class="num">05</span> Registro de pedidos (mozo)</summary>
+      <div class="body">
+        <div><h4>Interfaz</h4><ul class="ticks">
+          <li>Selección de mesa: disponible u ocupada con pedido abierto.</li>
+          <li>Filtros de categoría: Todos, Comidas, Bebidas, Postres y las que cree el administrador.</li>
+          <li>Tarjetas de producto: nombre, imagen opcional, precio en soles, disponibilidad y botón de agregar.</li>
+          <li>Productos agotados visibles pero no agregables.</li>
+          <li>Carrito con cantidades, precio unitario, subtotal, observaciones y total automático.</li>
+        </ul></div>
+        <div><h4>Al presionar «Enviar pedido»</h4><ol class="steps">
+          <li>Validar mesa, productos, cantidades y disponibilidad.</li>
+          <li>Guardar pedido y detalles en la base de datos.</li>
+          <li>Generar el identificador único.</li>
+          <li>Guardar usuario, mesa, fecha y hora.</li>
+          <li>Calcular el total en el servidor.</li>
+          <li>Hacer visible el pedido en cocina y caja.</li>
+          <li>Confirmar al mozo.</li>
+          <li>Impedir que un doble clic duplique el pedido.</li>
+        </ol></div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary><span class="num">06</span> Cocina: preparación</summary>
+      <div class="body">
+        <div><h4>Cada tarjeta muestra</h4><ul class="ticks">
+          <li>Número de pedido y de mesa; mozo responsable.</li>
+          <li>Hora de recepción y tiempo transcurrido.</li>
+          <li>Productos, cantidades y observaciones.</li>
+          <li>Estado de preparación y, aparte, estado de pago.</li>
+        </ul></div>
+        <div><h4>Organización</h4><ol class="steps">
+          <li>Pedidos nuevos o pendientes.</li>
+          <li>Pedidos en preparación.</li>
+          <li>Pedidos listos para servir.</li>
+        </ol><p class="mini" style="margin-top:12px">Cocina cambia estados sin alterar el pago. Las adiciones se identifican como nuevas y conservan la relación con el pedido original. Las pantallas se actualizan sin cerrar sesión (consultas periódicas o tiempo real, según las dependencias).</p></div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary><span class="num">07</span> Caja: cobros y comprobantes</summary>
+      <div class="body">
+        <div><h4>Al confirmar el pago</h4><ol class="steps">
+          <li>Verificar que el pedido exista y tenga importe válido.</li>
+          <li>Registrar el pago en la base de datos.</li>
+          <li>Guardar importe, método, fecha, hora y usuario de caja.</li>
+          <li>Actualizar el estado de pago del pedido.</li>
+          <li>Reflejarlo en caja y cocina.</li>
+          <li>Habilitar la impresión del comprobante.</li>
+          <li>Evitar cobrar dos veces un pedido pagado.</li>
+        </ol></div>
+        <div><h4>Medios y documentos</h4><ul class="ticks">
+          <li>Efectivo y otros medios configurables (tarjeta, billetera digital), sin transacciones bancarias ficticias.</li>
+          <li>Se registra si el cliente pide boleta o factura y se genera un documento imprimible.</li>
+          <li><b>Importante:</b> un ticket interno no es un comprobante electrónico válido en Perú. La emisión oficial requiere integración con SUNAT o un proveedor autorizado; no se simula.</li>
+        </ul></div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary><span class="num">09</span> Adiciones a un pedido abierto</summary>
+      <div class="body">
+        <div><h4>Flujo</h4><ol class="steps">
+          <li>El cliente pide algo más al mozo.</li>
+          <li>El mozo recupera el pedido abierto de la mesa.</li>
+          <li>Añade productos y cantidades.</li>
+          <li>El sistema recalcula el total.</li>
+          <li>Registra hora y usuario de la modificación.</li>
+          <li>Cocina recibe la adición como nueva.</li>
+          <li>Caja ve el nuevo detalle y el importe pendiente.</li>
+          <li>Caja cobra el restante o el cobro adicional.</li>
+          <li>Se conserva el historial de modificaciones.</li>
+        </ol></div>
+        <div><h4>Pedido pagado o cerrado</h4><p class="mini">No se modifica en silencio. Se define una operación autorizada para consumos adicionales o correcciones, que conserve el historial y no altere pagos anteriores.</p></div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary><span class="num">10</span> Catálogo: categorías y productos</summary>
+      <div class="body">
+        <div><h4>CRUD completo</h4><ul class="ticks">
+          <li>Categorías: crear, listar, consultar, editar y desactivar.</li>
+          <li>Productos: nombre, descripción, categoría, precio, imagen opcional, disponibilidad.</li>
+          <li>Marcar un producto como agotado temporalmente.</li>
+        </ul></div>
+        <div><h4>Reglas</h4><ul class="ticks">
+          <li>Borrado lógico o desactivación si hay pedidos históricos.</li>
+          <li>Un producto no disponible deja de ser seleccionable para nuevos pedidos.</li>
+          <li>Los pedidos anteriores conservan nombre y precio de la venta, aunque el producto cambie.</li>
+        </ul></div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary><span class="num">11</span> Historial de pedidos y ventas</summary>
+      <div class="body">
+        <div><h4>Consultas y filtros</h4><ul class="ticks">
+          <li>Buscar por identificador; filtrar por mesa, fecha inicial y final.</li>
+          <li>Ver hora, mozo, productos, total, estado de preparación y de pago.</li>
+          <li>Ver pagos, comprobantes, adiciones y modificaciones.</li>
+        </ul></div>
+        <div><h4>Criterios</h4><ul class="ticks">
+          <li>Acceso para administrador y caja según permisos.</li>
+          <li>Fecha y hora del servidor, con zona horaria coherente con el restaurante.</li>
+          <li>Datos reales de la base de datos, nunca registros inventados.</li>
+        </ul></div>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section id="arquitectura">
+  <div class="wrap">
+    <div class="eyebrow">Tecnologías y estructura</div>
+    <h2>Laravel, MVC y el proyecto existente</h2>
+    <p class="lead">Se trabaja sobre el proyecto Laravel que ya existe: antes de programar se inspeccionan versiones, dependencias, rutas, controladores, modelos y migraciones, y se respetan sus convenciones.</p>
+    <div class="grid g4" style="margin-bottom:24px">
+      <div class="card"><h4>Modelos</h4><p>Entidades, relaciones Eloquent y acceso a datos en <code>app/Models</code>.</p></div>
+      <div class="card"><h4>Vistas Blade</h4><p>Una interfaz por rol, con componentes reutilizables en <code>resources/views</code>.</p></div>
+      <div class="card"><h4>Controladores</h4><p>Reciben solicitudes, validan y coordinan, en <code>app/Http/Controllers</code>.</p></div>
+      <div class="card"><h4>Migraciones y rutas</h4><p>Tablas y relaciones en <code>database/migrations</code>; accesos protegidos en <code>routes/web.php</code>.</p></div>
+    </div>
+    <div class="grid g2">
+      <pre>app/
+├── Http/
+│   ├── Controllers/
+│   │   ├── Administrador/
+│   │   ├── Mozo/
+│   │   ├── Caja/
+│   │   └── Cocina/
+│   └── Middleware/
+├── Models/
+│   ├── Usuario.php      ├── Mesa.php
+│   ├── Categoria.php    ├── Pedido.php
+│   ├── Producto.php     ├── DetallePedido.php
+│   └── Pago.php
+database/
+├── migrations/
+└── seeders/
+routes/
+└── web.php</pre>
+      <pre>resources/
+├── css/
+├── js/
+└── views/
+    ├── components/
+    ├── layouts/
+    ├── administrador/
+    │   ├── dashboard.blade.php
+    │   ├── categorias/  productos/
+    │   └── mesas/  usuarios/  pedidos/
+    ├── mozo/
+    │   ├── dashboard.blade.php
+    │   └── pedidos/
+    ├── caja/
+    │   ├── dashboard.blade.php
+    │   └── pedidos/  pagos/  comprobantes/
+    └── cocina/
+        ├── dashboard.blade.php
+        └── pedidos/</pre>
+    </div>
+    <p class="mini" style="margin-top:12px">Es una guía, no una obligación: los nombres se ajustan a las convenciones reales del proyecto y se conservan las vistas y componentes que ya existan.</p>
+  </div>
+</section>
+
+<section id="datos">
+  <div class="wrap">
+    <div class="eyebrow">Modelo de datos</div>
+    <h2>Entidades y relaciones</h2>
+    <p class="lead">Mínimo a evaluar según el prompt. Los productos y detalles son tablas relacionadas (nunca el nombre en un texto suelto), y el total del pedido debe poder recalcularse desde sus detalles.</p>
+    <div class="grid g3" id="ents"></div>
+    <div class="card" style="margin-top:14px">
+      <h4>Reglas del modelo</h4>
+      <ul class="ticks" style="margin-top:8px">
+        <li>Cada pedido va vinculado a una mesa y a un usuario responsable.</li>
+        <li>Cada detalle va vinculado a su pedido y a su producto, conservando <b>nombre y precio aplicados en la venta</b>.</li>
+        <li>Claves foráneas, índices, restricciones y tipos de datos apropiados.</li>
+        <li>Transacciones en las operaciones críticas: crear pedido, registrar detalles y confirmar pago.</li>
+        <li>Compatibilidad con migraciones existentes; ninguna migración destructiva sin justificación y autorización expresa.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="estados">
+  <div class="wrap">
+    <div class="eyebrow">Control visual</div>
+    <h2>Preparación y pago son estados independientes</h2>
+    <p class="lead">El indicador de pago se ve igual en caja y en cocina y cambia cuando caja confirma el cobro, sin crear un pedido nuevo ni tocar el identificador. Pagar no marca un plato como terminado.</p>
+    <div class="grid g2">
+      <div class="tblwrap"><table>
+        <thead><tr><th>Estado de preparación</th><th>Quién lo cambia</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill gray"><i></i>Pendiente</span></td><td>Llega desde el mozo</td></tr>
+          <tr><td><span class="pill amber"><i></i>En preparación</span></td><td>Cocina</td></tr>
+          <tr><td><span class="pill green"><i></i>Listo</span></td><td>Cocina</td></tr>
+        </tbody></table></div>
+      <div class="tblwrap"><table>
+        <thead><tr><th>Indicador de pago</th><th>Quién lo cambia</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill red"><i></i>Pendiente de pago</span></td><td>Estado inicial</td></tr>
+          <tr><td><span class="pill green"><i></i>Pagado</span></td><td>Caja, al confirmar el pago</td></tr>
+        </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section id="seguridad">
+  <div class="wrap">
+    <div class="eyebrow">Seguridad y validaciones</div>
+    <h2>Los importes siempre se verifican en el servidor</h2>
+    <p class="lead">Medidas que el sistema debe implementar.</p>
+    <div class="grid g3" id="sec"></div>
+  </div>
+</section>
+
+<section id="etapas">
+  <div class="wrap">
+    <div class="eyebrow">Metodología</div>
+    <h2>Nueve etapas, verificadas una a una</h2>
+    <p class="lead">El orden puede adaptarse a la estructura real del código, pero se conservan las dependencias entre módulos. Antes de crear o modificar archivos: diagnóstico breve del proyecto Laravel actual.</p>
+    <div class="tl" id="tl"></div>
+  </div>
+</section>
+
+<section id="pruebas">
+  <div class="wrap">
+    <div class="eyebrow">Criterios de aceptación</div>
+    <h2>17 escenarios antes de dar el sistema por terminado</h2>
+    <p class="lead">Úsalos como lista de verificación (tu marcado se guarda mientras tengas la página abierta). Se recomiendan pruebas automatizadas de Laravel cuando sea viable, además de pruebas manuales del flujo completo.</p>
+    <div style="display:flex;justify-content:space-between;font-size:14px"><span id="progtxt" style="color:var(--gold);font-weight:600"></span><button class="btn sec sm" id="resetchk">Desmarcar todo</button></div>
+    <div class="prog"><i id="progbar"></i></div>
+    <div id="chks"></div>
+  </div>
+</section>
+
+<section id="prompt">
+  <div class="wrap">
+    <div class="eyebrow">Entrega y resultado esperado</div>
+    <h2>Cómo se entrega el código</h2>
+    <div class="grid g2" style="margin:20px 0">
+      <div class="card"><h4>Para cada cambio</h4><ul class="ticks" style="margin-top:8px">
+        <li>Ruta exacta del archivo; contenido completo si es nuevo.</li>
+        <li>Código actualizado completo cuando se modifica uno existente, conservando lo que funciona.</li>
+        <li>Propósito del cambio y comandos de migración, configuración y pruebas.</li>
+        <li>Nombres coherentes entre modelos, controladores, vistas, rutas y tablas.</li>
+        <li>Sin pseudocódigo ni dependencias inventadas, y sin dar por terminada una función sin probar su flujo completo.</li>
+      </ul></div>
+      <div class="card"><h4>Resultado esperado</h4><ul class="ticks" style="margin-top:8px">
+        <li>El administrador gestiona productos, categorías, mesas y usuarios.</li>
+        <li>El mozo registra pedidos con un catálogo visual.</li>
+        <li>Cocina gestiona la preparación; caja cobra y emite el comprobante.</li>
+        <li>Las adiciones se incorporan al pedido abierto.</li>
+        <li>El pago es visible en caja y cocina; el historial filtra ventas.</li>
+        <li>Interfaz profesional, adaptable y datos coherentes y seguros.</li>
+      </ul></div>
+    </div>
+    <div class="callout">
+      <h3>Primera instrucción</h3>
+      <p style="margin:8px 0 18px">Antes de crear o modificar cualquier archivo, inspecciona el proyecto Laravel actual, identifica cómo está organizado y presenta un diagnóstico breve de su estructura. Después comienza la implementación por etapas, sin generar código duplicado ni reemplazar arbitrariamente archivos existentes.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button class="btn" id="copyprompt">Copiar prompt maestro completo</button>
+        <button class="btn sec" id="toggleprompt">Ver texto original</button>
+        <span class="small" id="copymsg"></span>
+      </div>
+    </div>
+    <pre id="promptview" hidden style="margin-top:14px;max-height:480px;white-space:pre-wrap"></pre>
+  </div>
+</section>
+
+<footer><div class="wrap">El Gato Negro · Documento del proyecto generado a partir del prompt maestro (Markdown). La demo usa datos de ejemplo y no guarda información.</div></footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="text/plain" id="promptsrc"># PROMPT MAESTRO: SISTEMA DE GESTIÓN DE PEDIDOS Y VENTAS DEL RESTAURANTE EL GATO NEGRO
+
+## 1. Rol y objetivo del proyecto
+
+Actúa como un desarrollador de software senior especializado en Laravel, PHP, MySQL, arquitectura MVC, sistemas POS para restaurantes, diseño de interfaces profesionales y gestión de pedidos en tiempo real.
+
+Necesito desarrollar un sistema web de **gestión de pedidos, ventas, caja y cocina para el restaurante El Gato Negro**, con el objetivo de reemplazar el registro manual de pedidos en papel por un sistema digital, organizado, seguro y fácil de utilizar por el personal.
+
+Toma como referencia funcional el flujo de atención de restaurantes como El Rinconcito Huanuqueño: el mozo registra el pedido del cliente, el pedido se deriva a cocina, caja consulta el mismo pedido y registra el pago, y el administrador supervisa las operaciones. Utiliza esta referencia únicamente como inspiración para el flujo operativo; desarrolla una identidad visual propia para El Gato Negro.
+
+No quiero una aplicación genérica ni un prototipo que solamente muestre pantallas. Quiero un sistema funcional, conectado a una base de datos y preparado para utilizarse en un entorno real después de las pruebas correspondientes.
+
+## 2. Tecnologías y arquitectura
+
+Utiliza las siguientes tecnologías:
+
+- **Backend:** PHP con Laravel.
+- **Arquitectura:** Modelo-Vista-Controlador (MVC).
+- **Vistas:** Blade de Laravel.
+- **Base de datos:** MySQL o MariaDB, de acuerdo con la configuración existente.
+- **Estilos:** CSS profesional y adaptable a diferentes tamaños de pantalla.
+- **JavaScript:** para interacciones, actualización de pedidos y cálculos dinámicos.
+- **Rutas:** archivo `routes/web.php`.
+- **Base de datos:** migraciones dentro de `database/migrations`.
+- **Modelos:** directorio `app/Models`.
+- **Controladores:** directorio `app/Http/Controllers`.
+
+Antes de programar, inspecciona la versión de Laravel, PHP, las dependencias instaladas, las rutas, los controladores, los modelos, las migraciones y la estructura actual del proyecto.
+
+Trabaja sobre el proyecto existente. No crees una aplicación nueva ni elimines carpetas, funcionalidades o archivos sin comprobar previamente si son necesarios. Adapta las implementaciones a las convenciones y versiones que realmente utilice el proyecto.
+
+Respeta la separación MVC:
+
+- **Modelos:** representan las entidades, relaciones y operaciones de acceso a datos.
+- **Vistas Blade:** muestran las interfaces que utiliza cada rol.
+- **Controladores:** reciben las solicitudes, validan los datos y coordinan las operaciones del sistema.
+- **Migraciones:** definen las tablas, columnas, claves y relaciones de la base de datos.
+- **Rutas:** establecen los accesos a cada módulo y aplican los controles de autenticación y autorización.
+
+Utiliza validaciones, relaciones Eloquent, transacciones de base de datos cuando correspondan y manejo de errores. Evita duplicar código y no concentres toda la lógica del sistema dentro de las vistas.
+
+## 3. Estructura del proyecto
+
+Guíate por la estructura que se observa en Visual Studio Code. El proyecto contiene una carpeta `resources` con recursos CSS, JavaScript y vistas Blade, además de carpetas para rutas y almacenamiento.
+
+Organiza los módulos del restaurante siguiendo las convenciones de Laravel y adaptándolos a las carpetas existentes. Como referencia, puedes utilizar una estructura semejante a esta:
+
+```text
+app/
+├── Http/
+│   ├── Controllers/
+│   │   ├── Administrador/
+│   │   ├── Mozo/
+│   │   ├── Caja/
+│   │   └── Cocina/
+│   └── Middleware/
+├── Models/
+│   ├── Usuario.php
+│   ├── Categoria.php
+│   ├── Producto.php
+│   ├── Mesa.php
+│   ├── Pedido.php
+│   ├── DetallePedido.php
+│   └── Pago.php
+
+database/
+├── migrations/
+└── seeders/
+
+resources/
+├── css/
+├── js/
+└── views/
+    ├── components/
+    ├── layouts/
+    ├── administrador/
+    │   ├── dashboard.blade.php
+    │   ├── categorias/
+    │   ├── productos/
+    │   ├── mesas/
+    │   ├── usuarios/
+    │   └── pedidos/
+    ├── mozo/
+    │   ├── dashboard.blade.php
+    │   └── pedidos/
+    ├── caja/
+    │   ├── dashboard.blade.php
+    │   ├── pedidos/
+    │   ├── pagos/
+    │   └── comprobantes/
+    └── cocina/
+        ├── dashboard.blade.php
+        └── pedidos/
+
+routes/
+└── web.php
+```
+
+Esta estructura es una guía, no una obligación de duplicar carpetas. Ajusta los nombres de los modelos, controladores y directorios a las convenciones del proyecto real. Conserva las vistas y componentes reutilizables que ya existan.
+
+## 4. Usuarios, roles y permisos
+
+El sistema debe contemplar cuatro roles funcionales.
+
+### 4.1. Administrador
+
+Tiene acceso a la administración general del restaurante. Sus funciones son:
+
+- Visualizar el panel principal con información real de los pedidos y ventas.
+- Crear, consultar, editar, activar y desactivar categorías.
+- Crear, consultar, editar, activar y desactivar productos.
+- Administrar precios y disponibilidad de los productos.
+- Administrar las mesas y su estado operativo.
+- Administrar las cuentas de usuario y asignar roles autorizados.
+- Consultar todos los pedidos y sus estados.
+- Consultar el historial de ventas por fechas y horas.
+- Consultar información de caja y cocina según los permisos establecidos.
+
+### 4.2. Mozo
+
+Tiene una interfaz rápida, intuitiva y adecuada para registrar pedidos durante la atención al cliente.
+
+Sus funciones son:
+
+- Visualizar las mesas disponibles, ocupadas y con pedidos activos.
+- Seleccionar el número de mesa.
+- Registrar los pedidos de los clientes.
+- Seleccionar productos de comida, bebidas, postres y otras categorías.
+- Indicar las cantidades y observaciones de cada producto.
+- Revisar el detalle y el importe total antes de enviar el pedido.
+- Enviar el pedido a cocina y hacerlo visible en caja.
+- Consultar el estado del pedido.
+- Agregar productos a un pedido abierto de la misma mesa.
+- Consultar los pedidos registrados por su cuenta, según los permisos establecidos.
+
+El mozo no debe registrar pagos ni modificar los precios de los productos.
+
+### 4.3. Cocina
+
+Tiene una pantalla de trabajo simplificada para visualizar y preparar los pedidos recibidos.
+
+Sus funciones son:
+
+- Recibir y visualizar los pedidos enviados por los mozos.
+- Identificar el número de pedido y el número de mesa.
+- Visualizar los productos, sus cantidades y las observaciones correspondientes.
+- Diferenciar los pedidos nuevos, pendientes, en preparación y listos.
+- Actualizar el estado de preparación de cada producto.
+- Marcar un pedido como listo cuando corresponda.
+- Visualizar la hora de recepción y el tiempo transcurrido.
+- Identificar los productos añadidos posteriormente a un pedido abierto.
+
+La cocina no debe registrar pagos, modificar precios ni eliminar pedidos pagados.
+
+### 4.4. Caja
+
+Tiene una interfaz orientada al cobro, la confirmación de pagos y la emisión de comprobantes.
+
+Sus funciones son:
+
+- Visualizar los pedidos enviados por los mozos.
+- Buscar pedidos por número de pedido o número de mesa.
+- Consultar los productos, las cantidades y el total por pagar.
+- Registrar el pago de un pedido.
+- Generar e imprimir el comprobante interno de atención o pago.
+- Registrar si el cliente solicita boleta o factura.
+- Consultar los pagos y el historial de ventas.
+- Filtrar los movimientos por fecha, hora, estado y número de pedido.
+- Identificar claramente los pedidos pendientes de pago y los pagados.
+
+Implementa controles de acceso para evitar que un usuario entre a módulos que no le corresponden.
+
+El sistema debe contemplar autenticación y permisos por rol. No inventes usuarios, contraseñas ni cantidades de cuentas de prueba. Deja la creación de las cuentas para cuando se definan sus datos.
+
+## 5. Módulo principal del mozo: registro de pedidos
+
+Este es uno de los módulos más importantes y debe diseñarse para utilizarse rápidamente durante las horas de mayor atención.
+
+### 5.1. Selección de mesa
+
+Al ingresar, el mozo debe poder seleccionar una mesa y visualizar si está disponible o si tiene un pedido abierto.
+
+Al elegir una mesa ocupada, el sistema debe mostrar su pedido activo para permitir consultar sus detalles y agregar nuevos productos sin generar accidentalmente otro pedido independiente.
+
+Cada pedido debe tener un identificador único, por ejemplo, `PED-000001`, además de su identificador interno de base de datos.
+
+### 5.2. Catálogo de productos
+
+En la parte superior del catálogo deben aparecer botones o pestañas para filtrar las categorías:
+
+- Todos.
+- Comidas.
+- Bebidas.
+- Postres.
+- Otras categorías registradas por el administrador.
+
+Los productos deben mostrarse en tarjetas visuales que incluyan, según la información disponible:
+
+- Nombre del plato o producto.
+- Imagen opcional.
+- Precio de venta en soles.
+- Disponibilidad.
+- Botón para agregar al pedido.
+
+Los productos agotados deben mostrarse como no disponibles y no podrán añadirse a nuevos pedidos.
+
+### 5.3. Carrito del pedido
+
+Al seleccionar un producto, este debe agregarse al detalle del pedido.
+
+El mozo debe poder:
+
+- Aumentar o disminuir las cantidades.
+- Eliminar un producto antes de enviar el pedido.
+- Visualizar el precio unitario.
+- Visualizar el subtotal de cada producto.
+- Añadir observaciones, por ejemplo, instrucciones para la cocina.
+- Revisar el importe total actualizado automáticamente.
+
+Ejemplo ilustrativo:
+
+| Producto | Cantidad | Precio unitario | Subtotal |
+|---|---:|---:|---:|
+| Pachamanca | 2 | S/ 25.00 | S/ 50.00 |
+| Picante de cuy | 1 | S/ 30.00 | S/ 30.00 |
+| Chicha morada | 2 | S/ 5.00 | S/ 10.00 |
+| **Total** | **5 unidades** | | **S/ 90.00** |
+
+Los valores son únicamente ejemplos visuales. Los precios reales deben ser configurados por el administrador y leídos desde la base de datos.
+
+### 5.4. Envío del pedido
+
+Al presionar el botón **Enviar pedido**, el sistema debe:
+
+1. Validar la mesa, los productos, las cantidades y la disponibilidad.
+2. Guardar el pedido y sus detalles en la base de datos.
+3. Generar un identificador único para el pedido.
+4. Guardar el usuario responsable, la mesa, la fecha y la hora.
+5. Calcular el importe total en el servidor, sin confiar exclusivamente en los cálculos del navegador.
+6. Hacer visible el mismo pedido en la pantalla de cocina y en la pantalla de caja.
+7. Mostrar una confirmación al mozo.
+8. Impedir que un doble clic genere dos pedidos idénticos.
+
+El mismo pedido debe conservar su identificador en todos los módulos. No deben crearse pedidos separados e independientes para cocina y caja.
+
+## 6. Módulo de cocina: preparación de pedidos
+
+Diseña una pantalla de cocina clara, de lectura rápida y adaptada a un monitor o una tablet.
+
+Cada tarjeta de pedido debe mostrar:
+
+- Número de pedido.
+- Número de mesa.
+- Nombre o identificación del mozo.
+- Hora de recepción.
+- Tiempo transcurrido.
+- Lista de productos y cantidades.
+- Observaciones de preparación.
+- Estado de preparación.
+- Estado de pago en un indicador independiente.
+
+Organiza el trabajo en secciones:
+
+1. Pedidos nuevos o pendientes.
+2. Pedidos en preparación.
+3. Pedidos listos para servir.
+
+La cocina debe poder actualizar los estados correspondientes sin alterar el estado de pago.
+
+Cuando un mozo agregue productos a un pedido abierto, estos deben identificarse como una adición nueva, conservar la relación con el pedido original y mostrarse en cocina para su preparación.
+
+Los cambios deben reflejarse en las pantallas sin obligar al usuario a cerrar sesión. Utiliza el mecanismo más apropiado para el proyecto: por ejemplo, consultas periódicas mediante JavaScript o una solución de actualización en tiempo real, según las dependencias disponibles.
+
+## 7. Módulo de caja: cobros y comprobantes
+
+La pantalla de caja debe mostrar una lista de pedidos con sus principales datos:
+
+- Número de pedido.
+- Mesa.
+- Mozo responsable.
+- Fecha y hora.
+- Importe total.
+- Estado del pago.
+- Opción para ver los detalles.
+- Acción para registrar el pago.
+
+Al seleccionar un pedido, caja debe visualizar todos los productos, las cantidades, los subtotales y el importe total.
+
+Cuando se confirme el pago:
+
+1. Verificar que el pedido exista y tenga un importe válido.
+2. Registrar el pago en la base de datos.
+3. Guardar el importe, el método de pago, la fecha, la hora y el usuario de caja.
+4. Actualizar el estado de pago del pedido.
+5. Reflejar el estado actualizado en caja y cocina.
+6. Habilitar la impresión del comprobante correspondiente.
+7. Evitar que un pedido completamente pagado vuelva a cobrarse por error.
+
+Como medios de pago iniciales, permite efectivo y otros medios configurables, como tarjeta o billetera digital, sin registrar transacciones bancarias ficticias.
+
+### Boleta, factura e impresión
+
+La interfaz debe permitir seleccionar si el cliente solicita boleta o factura, registrar los datos necesarios y generar un documento imprimible con la información correspondiente.
+
+Distingue claramente entre un comprobante interno de atención o pago y un comprobante electrónico tributario válido en Perú. La emisión electrónica oficial de boletas y facturas debe implementarse mediante la integración correspondiente con SUNAT o un proveedor autorizado, si se requiere dicha funcionalidad. No simules una autorización tributaria ni presentes un ticket interno como comprobante electrónico oficial.
+
+Diseña una plantilla de impresión limpia que incluya los datos configurados del restaurante El Gato Negro, el número del pedido, la mesa, la fecha, los productos, las cantidades, los precios, el total y la información aplicable al documento.
+
+## 8. Control visual de los estados
+
+El sistema debe distinguir los estados del pedido, los estados de preparación y los estados de pago.
+
+### Indicador de pago
+
+Tanto en caja como en la pantalla de cocina, muestra un indicador visual:
+
+- **Rojo: pendiente de pago.**
+- **Verde: pagado.**
+
+El indicador debe actualizarse cuando caja confirme el pago, sin crear un pedido nuevo ni modificar el identificador existente.
+
+Este indicador únicamente representa el estado del pago. La cocina debe conservar por separado sus estados de preparación: pendiente, en preparación y listo.
+
+No marques un plato como terminado por el simple hecho de que el cliente haya pagado.
+
+## 9. Agregar productos a un pedido existente
+
+El cliente puede solicitar productos adicionales después de que el pedido inicial haya sido enviado.
+
+El flujo debe ser el siguiente:
+
+1. El cliente solicita el producto adicional al mozo.
+2. El mozo identifica la mesa y recupera el pedido abierto.
+3. Añade los nuevos productos y sus cantidades.
+4. El sistema recalcula el importe total.
+5. El sistema registra la hora y el usuario responsable de la modificación.
+6. Los productos añadidos se envían a cocina como una nueva adición del pedido.
+7. Caja visualiza el nuevo detalle y el nuevo importe pendiente.
+8. Cuando corresponda, caja registra el pago del importe restante o el cobro adicional.
+9. Se conserva el historial de las modificaciones.
+
+Si el pedido ya está pagado o cerrado, no debe modificarse silenciosamente. Define una operación autorizada para gestionar consumos adicionales o correcciones, conservando el historial y evitando alterar pagos anteriores.
+
+## 10. Módulo de administración del catálogo
+
+Crea un CRUD completo para administrar las categorías y los productos.
+
+### Categorías
+
+Permite crear, listar, consultar, editar y desactivar categorías.
+
+Ejemplos: comidas, bebidas y postres.
+
+### Productos
+
+Permite:
+
+- Registrar nombre y descripción.
+- Asociar una categoría.
+- Definir el precio de venta.
+- Registrar una imagen opcional.
+- Activar o desactivar la disponibilidad.
+- Editar los datos.
+- Consultar el catálogo.
+- Marcar un producto como agotado temporalmente.
+
+Utiliza borrado lógico o desactivación cuando existan pedidos históricos asociados a un producto. No elimines información histórica necesaria para auditar las ventas.
+
+Cuando el administrador marque un producto como no disponible, debe dejar de aparecer como seleccionable en los nuevos pedidos del mozo.
+
+Los detalles de los pedidos anteriores deben conservar el nombre y el precio aplicado en el momento de la venta, aunque el producto se modifique posteriormente.
+
+## 11. Historial de pedidos y ventas
+
+Crea un módulo accesible para el administrador y caja, de acuerdo con sus permisos.
+
+Debe permitir:
+
+- Consultar pedidos anteriores.
+- Buscar por identificador de pedido.
+- Filtrar por número de mesa.
+- Filtrar por fecha inicial y fecha final.
+- Consultar la hora de registro.
+- Consultar al mozo responsable.
+- Visualizar los productos de cada pedido.
+- Consultar el importe total.
+- Consultar el estado de preparación.
+- Consultar el estado del pago.
+- Consultar los registros de pagos y comprobantes.
+- Revisar las adiciones y modificaciones efectuadas.
+
+Utiliza la fecha y hora del servidor al registrar las operaciones. Configura la zona horaria coherentemente con el entorno de uso del restaurante y evita depender del reloj del navegador para registrar transacciones.
+
+El historial debe utilizar datos reales de la base de datos, no registros inventados.
+
+## 12. Modelo de datos y migraciones
+
+Analiza el modelo de datos y crea las migraciones necesarias. Como mínimo, evalúa las siguientes entidades:
+
+- Usuarios y roles.
+- Categorías.
+- Productos.
+- Mesas.
+- Pedidos.
+- Detalles de pedido.
+- Pagos.
+- Documentos o comprobantes.
+- Historial de cambios y eventos relevantes.
+
+Define las relaciones entre modelos, claves foráneas, índices, restricciones y tipos de datos apropiados.
+
+Cada pedido debe estar vinculado a una mesa y a un usuario responsable. Cada detalle debe estar vinculado a su pedido y al producto correspondiente, conservando los datos históricos necesarios para la venta.
+
+No guardes solamente el nombre de un producto dentro de una cadena de texto. Los productos y los detalles deben representarse correctamente mediante tablas relacionadas.
+
+El total del pedido debe poder recalcularse a partir de sus detalles, respetando los precios aplicados a cada línea.
+
+Utiliza transacciones para las operaciones críticas: creación del pedido, registro de sus detalles y confirmación del pago.
+
+Mantén la compatibilidad con las migraciones existentes. No ejecutes migraciones destructivas ni elimines tablas con información real sin una justificación y autorización expresa.
+
+## 13. Diseño de interfaz y experiencia de usuario
+
+Quiero una interfaz profesional, moderna y coherente con la identidad de un restaurante llamado El Gato Negro.
+
+Utiliza una identidad visual propia, con una combinación elegante de tonos oscuros, blanco y un color de acento cálido. Puedes proponer una paleta de negro, gris carbón, crema y dorado discreto, siempre que garantice una buena legibilidad.
+
+Requisitos del diseño:
+
+- Paneles diferentes según el rol.
+- Menú lateral consistente.
+- Encabezado con el nombre del restaurante y el usuario autenticado.
+- Tarjetas visuales para los productos.
+- Tablas profesionales y fáciles de consultar.
+- Botones con textos claros.
+- Formularios ordenados y con validaciones visibles.
+- Etiquetas de estado con colores y textos comprensibles.
+- Confirmaciones antes de operaciones importantes.
+- Mensajes de éxito y error.
+- Estados vacíos y pantallas de carga.
+- Diseño responsive para computadoras, tablets y teléfonos.
+- Estilos de impresión independientes de la interfaz normal.
+
+Crea componentes Blade reutilizables para los elementos comunes, en lugar de repetir el mismo código en todas las vistas.
+
+Respeta los recursos y estilos existentes de `resources/css` y `resources/js`. Utiliza las librerías que ya estén instaladas, siempre que sean adecuadas. No agregues dependencias pesadas si puedes resolver la funcionalidad con las tecnologías existentes.
+
+## 14. Seguridad y validaciones
+
+Implementa las siguientes medidas:
+
+- Autenticación de usuarios.
+- Autorización por roles y permisos.
+- Protección de rutas.
+- Validación de formularios en el servidor.
+- Protección CSRF.
+- Uso de las consultas seguras de Laravel y Eloquent.
+- Protección contra modificaciones de precios por usuarios no autorizados.
+- Verificación de productos disponibles antes de registrar un pedido.
+- Verificación del estado del pedido antes de aceptar modificaciones o pagos.
+- Control de doble envío y doble cobro.
+- Manejo seguro de errores.
+- Registro de operaciones sensibles para auditoría.
+
+Los totales y los importes de los pagos siempre deben verificarse en el servidor.
+
+## 15. Rutas y controladores
+
+Organiza las rutas en `routes/web.php`, utilizando nombres claros y grupos protegidos por autenticación y autorización.
+
+Separa las rutas de administrador, mozo, cocina y caja mediante los controladores correspondientes.
+
+Los nombres son orientativos; debes ajustarlos a los archivos existentes y a la convención de nombres realmente utilizada por el proyecto.
+
+Evita colocar toda la lógica del sistema en `web.php`. Cada ruta debe apuntar a una acción concreta de un controlador y utilizar una vista Blade cuando corresponda.
+
+Verifica que todas las rutas de los formularios, botones, enlaces y redirecciones estén definidas. No dejes botones que aparenten funcionar pero no ejecuten ninguna operación.
+
+## 16. Pruebas y criterios de aceptación
+
+Antes de considerar terminado el sistema, comprueba al menos los siguientes escenarios:
+
+1. El administrador registra una categoría y un producto con su precio.
+2. El producto aparece correctamente en el catálogo del mozo.
+3. El mozo selecciona una mesa y registra varios productos con distintas cantidades.
+4. El total se calcula correctamente en el servidor.
+5. El pedido se guarda con un solo identificador.
+6. El mismo pedido aparece en las pantallas de caja y cocina.
+7. Cocina puede actualizar la preparación sin alterar el pago.
+8. El mozo puede añadir productos a un pedido abierto.
+9. Los nuevos productos se reflejan correctamente en el total y en cocina.
+10. Caja puede registrar el pago y dejar constancia del método utilizado.
+11. El estado visual de pago se actualiza en ambas pantallas.
+12. Un pedido pagado no puede cobrarse por segunda vez accidentalmente.
+13. Un producto agotado no puede añadirse a un pedido nuevo.
+14. El historial permite filtrar pedidos por fechas.
+15. Cada rol tiene acceso únicamente a las funciones que le corresponden.
+16. La impresión del comprobante presenta correctamente los datos guardados.
+17. Las validaciones impiden cantidades inválidas, importes manipulados y referencias inexistentes.
+
+Usa pruebas automatizadas de Laravel cuando sea viable y realiza también pruebas manuales del flujo completo.
+
+## 17. Metodología de desarrollo
+
+Trabaja por etapas y verifica cada una antes de continuar:
+
+**Etapa 1:** inspeccionar el proyecto, identificar su estructura, sus versiones y sus dependencias.
+
+**Etapa 2:** definir el modelo de datos, las relaciones y las migraciones necesarias.
+
+**Etapa 3:** implementar los modelos, controladores, validaciones, permisos y rutas.
+
+**Etapa 4:** implementar la administración de categorías, productos y mesas.
+
+**Etapa 5:** desarrollar el catálogo y el registro de pedidos del mozo.
+
+**Etapa 6:** desarrollar la pantalla de cocina y los estados de preparación.
+
+**Etapa 7:** desarrollar caja, pagos, impresión de comprobantes e historial.
+
+**Etapa 8:** completar la autenticación, los permisos por rol y las interfaces correspondientes.
+
+**Etapa 9:** probar el flujo completo, corregir errores y verificar que los módulos compartan correctamente los datos.
+
+Puedes adaptar el orden si la estructura actual del código lo requiere, pero conserva las dependencias funcionales entre los módulos.
+
+## 18. Forma de entrega del código
+
+Quiero que implementes el sistema directamente sobre el proyecto existente.
+
+Para cada cambio:
+
+- Indica la ruta exacta del archivo.
+- Si creas un archivo, entrega su contenido completo.
+- Si modificas uno existente, conserva lo que funciona y entrega el código actualizado completo cuando sea necesario.
+- Explica brevemente el propósito del cambio.
+- Indica los comandos necesarios para migraciones, configuración y pruebas.
+- Verifica que los nombres de modelos, controladores, vistas, rutas y tablas sean coherentes entre sí.
+- No inventes archivos o dependencias que no existan sin explicar cómo incorporarlos.
+- No uses pseudocódigo como sustituto de una implementación funcional.
+- No des por terminada una función hasta comprobar su flujo completo.
+
+Si encuentras un error de configuración o código existente que impida avanzar, identifica la causa, explica el problema y aplica una solución compatible con el proyecto.
+
+No sustituyas datos reales por datos ficticios ni elimines funcionalidades existentes sin autorización.
+
+## 19. Resultado esperado
+
+Al finalizar, quiero un sistema web funcional para el restaurante El Gato Negro en el que:
+
+- El administrador gestione productos, categorías, mesas y usuarios autorizados.
+- El mozo registre pedidos mediante un catálogo visual y seleccione cantidades.
+- Cada pedido conserve un identificador único y una mesa asociada.
+- Cocina reciba el pedido y gestione su preparación.
+- Caja visualice el mismo pedido, registre su pago y gestione su comprobante.
+- Los pedidos adicionales se incorporen correctamente al pedido abierto.
+- El estado de pago sea visible en las pantallas de caja y cocina.
+- El historial permita consultar las ventas por fecha y otros filtros.
+- La interfaz sea profesional, fácil de utilizar y adaptable.
+- La base de datos y la lógica del negocio sean coherentes, seguras y verificables.
+
+**Primera instrucción:** antes de crear o modificar cualquier archivo, inspecciona el proyecto Laravel actual, identifica cómo está organizado y presenta un diagnóstico breve de su estructura. Después comienza la implementación por etapas, sin generar código duplicado ni reemplazar arbitrariamente archivos existentes.
+</script>
+
+<script>
+/* ============ contenido estático ============ */
+const ROLES={
+ 'Administrador':{
+  ok:['Panel principal con información real de pedidos y ventas.','Crear, consultar, editar, activar y desactivar categorías y productos.','Administrar precios y disponibilidad.','Administrar mesas y su estado operativo.','Administrar cuentas de usuario y asignar roles.','Consultar todos los pedidos y su historial de ventas por fechas y horas.','Consultar caja y cocina según permisos.'],
+  no:['Acceso limitado por middleware y permisos: cada ruta valida el rol.']},
+ 'Mozo':{
+  ok:['Ver mesas disponibles, ocupadas y con pedidos activos.','Registrar pedidos con productos, cantidades y observaciones.','Revisar detalle e importe antes de enviar.','Enviar el pedido a cocina y caja.','Consultar el estado del pedido.','Agregar productos a un pedido abierto de la misma mesa.','Consultar los pedidos registrados por su cuenta.'],
+  no:['Registrar pagos.','Modificar los precios de los productos.']},
+ 'Cocina':{
+  ok:['Recibir los pedidos enviados por los mozos.','Ver número de pedido, mesa, productos, cantidades y observaciones.','Diferenciar pedidos nuevos, pendientes, en preparación y listos.','Actualizar el estado de preparación de cada producto.','Marcar un pedido como listo.','Ver hora de recepción y tiempo transcurrido.','Identificar productos añadidos después.'],
+  no:['Registrar pagos.','Modificar precios.','Eliminar pedidos pagados.']},
+ 'Caja':{
+  ok:['Ver los pedidos enviados por los mozos.','Buscar por número de pedido o de mesa.','Consultar productos, cantidades y total por pagar.','Registrar el pago de un pedido.','Generar e imprimir el comprobante interno.','Registrar si el cliente solicita boleta o factura.','Consultar pagos e historial; filtrar por fecha, hora, estado y pedido.','Distinguir pedidos pendientes de pago y pagados.'],
+  no:['Acceso limitado por middleware y permisos: cada ruta valida el rol.']}
+};
+const ENTS=[
+ ['Usuarios y roles','Cuentas del personal y su rol: administrador, mozo, cocina o caja.','Un usuario registra pedidos (mozo) y cobra pagos (caja).'],
+ ['Categorías','Comidas, bebidas, postres y las que cree el administrador. Se pueden desactivar.','1 categoría → N productos.'],
+ ['Productos','Nombre, descripción, precio, imagen opcional y disponibilidad. Desactivación o borrado lógico.','N productos → N detalles de pedido.'],
+ ['Mesas','Mesas y su estado operativo.','1 mesa → N pedidos.'],
+ ['Pedidos','Identificador interno y único (PED-000001), mesa, usuario responsable, fecha y hora del servidor, estados.','1 pedido → N detalles, N pagos.'],
+ ['Detalles de pedido','Producto, cantidad, observaciones, y nombre y precio aplicados en la venta. Marca de adición.','Pertenece a un pedido y a un producto.'],
+ ['Pagos','Importe, método, fecha, hora y usuario de caja.','Pertenece a un pedido.'],
+ ['Documentos o comprobantes','Comprobante interno y datos de boleta o factura solicitada.','Se vincula al pedido y al pago.'],
+ ['Historial y eventos','Adiciones, modificaciones y operaciones sensibles para auditoría.','Referencia al pedido y al usuario.']
+];
+const SEC=[
+ ['Autenticación','Inicio de sesión de usuarios.'],['Autorización por roles','Permisos por rol y protección de rutas.'],['Validación en servidor','Formularios validados en el servidor.'],
+ ['Protección CSRF','Token en cada formulario.'],['Consultas seguras','Eloquent y consultas seguras de Laravel.'],['Precios protegidos','Solo usuarios autorizados modifican precios.'],
+ ['Disponibilidad verificada','Se comprueba antes de registrar un pedido.'],['Estado verificado','Se revisa antes de aceptar modificaciones o pagos.'],['Sin doble envío ni doble cobro','Control de duplicados.'],
+ ['Errores seguros','Manejo seguro de errores.'],['Auditoría','Registro de operaciones sensibles.'],['Importes en servidor','Totales y pagos siempre verificados en el servidor.']
+];
+const ETAPAS=[
+ ['Inspeccionar el proyecto','Estructura, versiones y dependencias.'],
+ ['Modelo de datos y migraciones','Entidades, relaciones y migraciones necesarias.'],
+ ['Modelos, controladores y rutas','Validaciones, permisos y rutas.'],
+ ['Administración del catálogo','Categorías, productos y mesas.'],
+ ['Catálogo y pedidos del mozo','Registro de pedidos y carrito.'],
+ ['Cocina','Pantalla de cocina y estados de preparación.'],
+ ['Caja','Pagos, impresión de comprobantes e historial.'],
+ ['Autenticación y roles','Permisos por rol e interfaces correspondientes.'],
+ ['Pruebas del flujo completo','Corregir errores y verificar que los módulos compartan datos.']
+];
+const PRUEBAS=[
+ 'El administrador registra una categoría y un producto con su precio.',
+ 'El producto aparece correctamente en el catálogo del mozo.',
+ 'El mozo selecciona una mesa y registra varios productos con distintas cantidades.',
+ 'El total se calcula correctamente en el servidor.',
+ 'El pedido se guarda con un solo identificador.',
+ 'El mismo pedido aparece en las pantallas de caja y cocina.',
+ 'Cocina puede actualizar la preparación sin alterar el pago.',
+ 'El mozo puede añadir productos a un pedido abierto.',
+ 'Los nuevos productos se reflejan correctamente en el total y en cocina.',
+ 'Caja puede registrar el pago y dejar constancia del método utilizado.',
+ 'El estado visual de pago se actualiza en ambas pantallas.',
+ 'Un pedido pagado no puede cobrarse por segunda vez accidentalmente.',
+ 'Un producto agotado no puede añadirse a un pedido nuevo.',
+ 'El historial permite filtrar pedidos por fechas.',
+ 'Cada rol tiene acceso únicamente a las funciones que le corresponden.',
+ 'La impresión del comprobante presenta correctamente los datos guardados.',
+ 'Las validaciones impiden cantidades inválidas, importes manipulados y referencias inexistentes.'
+];
+
+/* ============ estado (se conserva entre versiones) ============ */
+const PRODS0=[
+ {id:1,n:'Pachamanca',c:'Comidas',p:25,ok:true},
+ {id:2,n:'Picante de cuy',c:'Comidas',p:30,ok:true},
+ {id:3,n:'Trucha frita',c:'Comidas',p:28,ok:false},
+ {id:4,n:'Chicha morada',c:'Bebidas',p:5,ok:true},
+ {id:5,n:'Limonada',c:'Bebidas',p:6,ok:true},
+ {id:6,n:'Mazamorra morada',c:'Postres',p:8,ok:true}
+];
+const fresh=()=>({tab:'mozo',role:'Administrador',prods:PRODS0.map(x=>({...x})),orders:[],seq:0,mesa:null,cat:'Todos',cart:[],sel:null,q:'',metodo:'Efectivo',doc:'Comprobante interno',cust:{id:'',name:''},ticket:null,err:'',checks:{},prompt:false});
+let S=fresh();
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'S/ '+n.toFixed(2);
+const MESAS=[1,2,3,4,5,6];
+const hhmm=t=>new Date(t).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
+const since=t=>{const s=Math.max(0,Math.floor((Date.now()-t)/1000));return s<60?s+' s':Math.floor(s/60)+' min'};
+const total=o=>o.lines.reduce((a,l)=>a+l.price*l.qty,0);
+const paid=o=>o.pagos.reduce((a,p)=>a+p.monto,0);
+const saldo=o=>Math.round((total(o)-paid(o))*100)/100;
+const prep=o=>o.lines.every(l=>l.est==='listo')?'listo':o.lines.every(l=>l.est==='pendiente')?'nuevo':'prep';
+const openOrder=n=>S.orders.find(o=>o.mesa===n&&!o.cerrado);
+const payPill=o=>saldo(o)<=0?'<span class="pill green"><i></i>Pagado</span>':'<span class="pill red"><i></i>Pendiente'+(paid(o)>0?' '+money(saldo(o)):' de pago')+'</span>';
+const prepPill=o=>{const p=prep(o);return p==='listo'?'<span class="pill green"><i></i>Listo</span>':p==='prep'?'<span class="pill amber"><i></i>En preparación</span>':'<span class="pill gray"><i></i>Pendiente</span>'};
+let toastT;
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='',2600)}
+const evt=(o,txt)=>o.hist.push({t:Date.now(),txt});
+
+/* ============ secciones estáticas ============ */
+function renderRoles(){
+  $('#roletabs').innerHTML=Object.keys(ROLES).map(r=>`<button class="tab" role="tab" aria-selected="${r===S.role}" data-act="role" data-a="${r}">${r}</button>`).join('');
+  const r=ROLES[S.role];
+  $('#roleview').innerHTML=`<div class="card"><h4 style="color:var(--gold)">Puede</h4><ul class="ticks" style="margin-top:10px">${r.ok.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+  <div class="card"><h4 style="color:var(--red)">Restricciones</h4><ul class="ticks no" style="margin-top:10px">${r.no.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+}
+$('#ents').innerHTML=ENTS.map((e,i)=>`<div class="card ent"><span class="tag">${String(i+1).padStart(2,'0')}</span><h4 style="margin-top:8px">${e[0]}</h4><p>${e[1]}</p><div class="rel">${e[2]}</div></div>`).join('');
+$('#sec').innerHTML=SEC.map(s=>`<div class="card"><h4>${s[0]}</h4><p>${s[1]}</p></div>`).join('');
+$('#tl').innerHTML=ETAPAS.map((e,i)=>`<div class="it"><div class="b">${i+1}</div><div><h4>${e[0]}</h4><p>${e[1]}</p></div></div>`).join('');
+function renderChecks(){
+  $('#chks').innerHTML=PRUEBAS.map((t,i)=>`<button class="chk" aria-pressed="${!!S.checks[i]}" data-act="chk" data-a="${i}"><span class="bx">${S.checks[i]?'✓':''}</span><span class="k">${i+1}</span><span class="t">${t}</span></button>`).join('');
+  const n=Object.values(S.checks).filter(Boolean).length;
+  $('#progtxt').textContent=n+' de '+PRUEBAS.length+' verificados';
+  $('#progbar').style.width=(n/PRUEBAS.length*100)+'%';
+}
+
+/* ============ demo ============ */
+function demoShell(){
+  const tabs=[['mozo','Mozo'],['cocina','Cocina'],['caja','Caja'],['admin','Administrador']];
+  const pend=S.orders.filter(o=>!o.cerrado&&prep(o)!=='listo').length;
+  return `<div class="demobar" role="tablist">${tabs.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${S.tab===k}" data-act="tab" data-a="${k}">${l}${k==='cocina'&&pend?` · ${pend}`:''}</button>`).join('')}
+  <span class="who">Sesión de demostración · rol: ${tabs.find(t=>t[0]===S.tab)[1]}</span></div>
+  <div class="demobody" id="dbody"></div>`;
+}
+function renderDemo(){
+  $('#demoapp').innerHTML=demoShell();
+  const v={mozo:vMozo,cocina:vCocina,caja:vCaja,admin:vAdmin}[S.tab]();
+  $('#dbody').innerHTML=v;
+  if(S.ticket)$('#demoapp').insertAdjacentHTML('beforeend',vTicket());
+}
+function vMozo(){
+  const cats=['Todos','Comidas','Bebidas','Postres'];
+  const o=S.mesa?openOrder(S.mesa):null;
+  const list=S.prods.filter(p=>S.cat==='Todos'||p.c===S.cat);
+  const tot=S.cart.reduce((a,l)=>{const p=S.prods.find(x=>x.id===l.pid);return a+(p?p.p*l.qty:0)},0);
+  return `<div class="hint"><b>Paso 1</b> Elige una mesa, agrega productos y envía el pedido. Luego pasa a <b>Cocina</b> y <b>Caja</b>.
+    <button class="btn sec sm" data-act="sample" style="margin-left:auto">Cargar pedido de ejemplo</button></div>
+  <div class="mozo"><div>
+    <div class="mesas">${MESAS.map(n=>{const oo=openOrder(n);return `<button class="mesa ${oo?'ocu':''}" aria-pressed="${S.mesa===n}" data-act="mesa" data-a="${n}"><b>${n}</b><small>${oo?oo.id:'Disponible'}</small></button>`}).join('')}</div>
+    <div class="cats">${cats.map(c=>`<button class="tab" aria-selected="${S.cat===c}" data-act="cat" data-a="${c}">${c}</button>`).join('')}</div>
+    <div class="prods">${list.map(p=>`<div class="prod ${p.ok?'':'off'}"><div class="ph">imagen opcional</div><div class="in"><span class="nm">${esc(p.n)}</span><span class="small">${p.c}</span><span class="pr">${money(p.p)}</span>
+      <button class="btn sm ${p.ok?'':'sec'}" data-act="add" data-a="${p.id}" ${p.ok?'':'disabled'}>${p.ok?'Agregar':'Agotado'}</button></div></div>`).join('')||'<div class="empty">No hay productos en esta categoría.</div>'}</div>
+  </div>
+  <aside class="panel">
+    <h4>${S.mesa?'Mesa '+S.mesa:'Sin mesa'}</h4>
+    ${o?`<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center"><b>${o.id}</b>${payPill(o)}</div>
+      <p class="mini">Pedido abierto · ${prepPill(o)} · Total ${money(total(o))}</p>
+      <p class="mini">Los productos nuevos se añaden a este pedido como adición.</p></div>`:''}
+    ${S.cart.length?S.cart.map(l=>{const p=S.prods.find(x=>x.id===l.pid);return `<div class="line"><div><b>${esc(p.n)}</b><div class="small">${money(p.p)} c/u</div></div>
+      <div style="text-align:right"><div class="q"><button data-act="qty" data-a="${l.pid}" data-b="-1" aria-label="Disminuir">−</button><b>${l.qty}</b><button data-act="qty" data-a="${l.pid}" data-b="1" aria-label="Aumentar">+</button><button data-act="rm" data-a="${l.pid}" aria-label="Quitar" title="Quitar">×</button></div><div class="small">${money(p.p*l.qty)}</div></div>
+      <input data-obs="${l.pid}" placeholder="Observación para cocina" value="${esc(l.obs||'')}" maxlength="80"></div>`}).join('')
+      :`<div class="empty">${S.mesa?'Agrega productos desde el catálogo.':'Selecciona una mesa para comenzar.'}</div>`}
+    <div class="tot"><span>${o?'Adición':'Total'}</span><span>${money(tot)}</span></div>
+    <button class="btn" style="width:100%" data-act="send">${o?'Enviar adición a cocina':'Enviar pedido'}</button>
+    <p class="small" style="margin:8px 0 0">El total se recalcula con los precios del catálogo al enviar, no con los del carrito.</p>
+  </aside></div>`;
+}
+function vCocina(){
+  const act=S.orders.filter(o=>!(o.cerrado&&prep(o)==='listo')).sort((a,b)=>a.t-b.t);
+  const cols=[['nuevo','Pedidos nuevos'],['prep','En preparación'],['listo','Listos para servir']];
+  const card=o=>`<div class="tk"><div class="hd"><div><b>${o.id}</b> · Mesa ${o.mesa}<div class="small">Mozo: ${esc(o.mozo)} · ${hhmm(o.t)} · <span data-since="${o.t}">${since(o.t)}</span></div></div>${payPill(o)}</div>
+    ${o.lines.map((l,i)=>`<div class="li"><div><b>${l.qty}×</b> ${esc(l.name)}${l.add?`<span class="add">ADICIÓN ${l.add}</span>`:''}</div>
+      ${l.est==='pendiente'?`<button class="btn sec sm" data-act="line" data-a="${o.id}" data-b="${i}">Iniciar</button>`:l.est==='preparacion'?`<button class="btn sm" data-act="line" data-a="${o.id}" data-b="${i}">Marcar listo</button>`:'<span class="pill green"><i></i>Listo</span>'}
+      ${l.obs?`<div class="o">Obs: ${esc(l.obs)}</div>`:''}</div>`).join('')}
+    ${prep(o)==='nuevo'?`<button class="btn sm" style="margin-top:8px;width:100%" data-act="all" data-a="${o.id}" data-b="preparacion">Pasar todo a preparación</button>`:prep(o)==='prep'?`<button class="btn sm" style="margin-top:8px;width:100%" data-act="all" data-a="${o.id}" data-b="listo">Marcar pedido listo</button>`:''}</div>`;
+  return `<div class="hint"><b>Paso 2</b> Cocina cambia el estado de preparación; no puede cobrar ni modificar precios. El indicador de pago es independiente.</div>
+  <div class="kan">${cols.map(([k,t])=>{const L=act.filter(o=>prep(o)===k);return `<div class="col"><h4>${t}<span class="c">${L.length}</span></h4>${L.map(card).join('')||'<div class="empty">Sin pedidos</div>'}</div>`}).join('')}</div>`;
+}
+function vCaja(){
+  const q=S.q.trim().toLowerCase();
+  const L=S.orders.filter(o=>!q||o.id.toLowerCase().includes(q)||('mesa '+o.mesa).includes(q)||String(o.mesa)===q).sort((a,b)=>(saldo(b)>0)-(saldo(a)>0)||b.t-a.t);
+  const o=S.sel&&S.orders.find(x=>x.id===S.sel);
+  const needDoc=S.doc!=='Comprobante interno';
+  return `<div class="hint"><b>Paso 3</b> Caja ve el mismo pedido y registra el pago. Un pedido pagado no puede cobrarse de nuevo.</div>
+  <div class="cj"><div>
+    <input class="search" id="q" placeholder="Buscar por número de pedido o de mesa" value="${esc(S.q)}">
+    ${L.length?`<div class="tblwrap"><table><thead><tr><th>Pedido</th><th>Mesa</th><th>Hora</th><th class="r">Total</th><th>Pago</th></tr></thead><tbody>
+      ${L.map(x=>`<tr class="row ${x.id===S.sel?'sel':''}" data-act="pick" data-a="${x.id}"><td><b>${x.id}</b></td><td>${x.mesa}</td><td>${hhmm(x.t)}</td><td class="r">${money(total(x))}</td><td>${payPill(x)}</td></tr>`).join('')}</tbody></table></div>`
+      :`<div class="empty">${S.orders.length?'Ningún pedido coincide con la búsqueda.':'Aún no hay pedidos. Envía uno desde el panel Mozo.'}</div>`}
+  </div>
+  <aside class="panel">${o?`<h4>${o.id} · Mesa ${o.mesa}</h4>
+    <p class="mini">Mozo: ${esc(o.mozo)} · ${hhmm(o.t)} · ${prepPill(o)}</p>
+    ${o.lines.map(l=>`<div class="line"><div>${l.qty}× ${esc(l.name)}${l.add?`<span class="add">ADICIÓN ${l.add}</span>`:''}<div class="small">${money(l.price)} c/u</div></div><div>${money(l.price*l.qty)}</div></div>`).join('')}
+    <div class="tot"><span>Total</span><span>${money(total(o))}</span></div>
+    ${paid(o)>0?`<p class="mini">Pagado: ${money(paid(o))} · ${o.pagos.map(p=>p.metodo).join(', ')}</p>`:''}
+    ${saldo(o)>0?`<div class="tot" style="padding-top:0"><span>Por cobrar</span><span style="color:var(--red)">${money(saldo(o))}</span></div>
+      <label class="fld">Método de pago<select id="metodo">${['Efectivo','Tarjeta','Billetera digital'].map(m=>`<option ${m===S.metodo?'selected':''}>${m}</option>`).join('')}</select></label>
+      <label class="fld">Documento solicitado<select id="doc">${['Comprobante interno','Boleta','Factura'].map(m=>`<option ${m===S.doc?'selected':''}>${m}</option>`).join('')}</select></label>
+      ${needDoc?`<label class="fld">${S.doc==='Factura'?'RUC (11 dígitos)':'DNI (opcional, 8 dígitos)'}<input id="cid" inputmode="numeric" maxlength="11" value="${esc(S.cust.id)}"></label>
+      <label class="fld">${S.doc==='Factura'?'Razón social':'Nombre (opcional)'}<input id="cname" maxlength="60" value="${esc(S.cust.name)}"></label>`:''}
+      ${S.err?`<p class="err" role="alert">${S.err}</p>`:''}
+      <button class="btn" style="width:100%" data-act="pay" data-a="${o.id}">Confirmar pago de ${money(saldo(o))}</button>`
+      :`<p style="margin:6px 0 10px"><span class="pill green"><i></i>Pagado</span> <span class="small">Cobro completo: no se puede cobrar otra vez.</span></p>
+      <button class="btn sec" style="width:100%" data-act="ticket" data-a="${o.id}" data-b="${o.pagos.length-1}">Ver comprobante</button>`}
+    <div style="margin-top:14px"><div class="small" style="font-weight:600;letter-spacing:.08em;text-transform:uppercase">Historial</div>${o.hist.map(h=>`<div class="mini">${hhmm(h.t)} · ${esc(h.txt)}</div>`).join('')}</div>`
+    :'<div class="empty">Selecciona un pedido para ver su detalle y cobrarlo.</div>'}</aside></div>`;
+}
+function vAdmin(){
+  const cobrado=S.orders.reduce((a,o)=>a+paid(o),0),porc=S.orders.reduce((a,o)=>a+Math.max(0,saldo(o)),0);
+  return `<div class="hint"><b>Admin</b> Marca un producto como agotado y comprueba en Mozo que ya no se puede agregar. Los pedidos ya enviados conservan su precio.
+    <button class="btn danger sm" data-act="reset" style="margin-left:auto">Reiniciar demo</button></div>
+  <div class="grid g3" style="margin-bottom:16px">
+    <div class="stat"><b>${S.orders.length}</b><span>pedidos registrados</span></div>
+    <div class="stat"><b style="color:var(--green)">${money(cobrado)}</b><span>cobrado</span></div>
+    <div class="stat"><b style="color:var(--red)">${money(porc)}</b><span>por cobrar</span></div></div>
+  <div class="grid g2"><div><h4 style="font:600 22px var(--serif);margin:0 0 8px">Catálogo</h4><div class="tblwrap"><table><thead><tr><th>Producto</th><th>Categoría</th><th class="r">Precio</th><th>Disponible</th></tr></thead><tbody>
+    ${S.prods.map(p=>`<tr><td>${esc(p.n)}</td><td>${p.c}</td><td class="r">${money(p.p)}</td><td><button class="sw" role="switch" aria-checked="${p.ok}" aria-label="Disponibilidad de ${esc(p.n)}" data-act="avail" data-a="${p.id}"></button></td></tr>`).join('')}</tbody></table></div></div>
+  <div><h4 style="font:600 22px var(--serif);margin:0 0 8px">Historial de pedidos</h4>${S.orders.length?`<div class="tblwrap"><table><thead><tr><th>Pedido</th><th>Mesa</th><th>Preparación</th><th>Pago</th><th class="r">Total</th></tr></thead><tbody>
+    ${S.orders.slice().reverse().map(o=>`<tr><td><b>${o.id}</b><div class="small">${hhmm(o.t)}</div></td><td>${o.mesa}</td><td>${prepPill(o)}</td><td>${payPill(o)}</td><td class="r">${money(total(o))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin pedidos todavía.</div>'}</div></div>`;
+}
+function vTicket(){
+  const o=S.orders.find(x=>x.id===S.ticket.oid);if(!o)return '';
+  const p=o.pagos[S.ticket.pi];if(!p)return '';
+  return `<div class="modal" data-act="closeticket"><div class="ticket" role="dialog" aria-label="Comprobante">
+    <h5>El Gato Negro</h5><div class="c">Datos del restaurante: por configurar</div><hr>
+    <div class="c"><b>${p.doc.toUpperCase()}</b><br>${o.id} · Mesa ${o.mesa}<br>${new Date(p.t).toLocaleString('es-PE')}</div><hr>
+    ${o.lines.map(l=>`<div class="rw"><span>${l.qty} ${esc(l.name)}</span><span>${(l.price*l.qty).toFixed(2)}</span></div>`).join('')}<hr>
+    <div class="rw"><b>TOTAL</b><b>${money(total(o))}</b></div>
+    <div class="rw"><span>Este pago (${esc(p.metodo)})</span><span>${money(p.monto)}</span></div>
+    ${p.cust&&(p.cust.id||p.cust.name)?`<hr><div>Cliente: ${esc(p.cust.name||'—')}<br>${p.doc==='Factura'?'RUC':'DNI'}: ${esc(p.cust.id||'—')}</div>`:''}
+    <div class="warn">Comprobante interno de atención o pago. No es un comprobante electrónico autorizado por SUNAT.</div>
+    <button class="btn" style="width:100%;margin-top:12px" data-act="closeticket">Cerrar</button></div></div>`;
+}
+
+/* ============ acciones ============ */
+function actions(act,a,b){
+  switch(act){
+  case 'role':S.role=a;renderRoles();return;
+  case 'chk':S.checks[a]=!S.checks[a];renderChecks();return;
+  case 'tab':S.tab=a;S.err='';break;
+  case 'mesa':S.mesa=+a;S.cart=[];break;
+  case 'cat':S.cat=a;break;
+  case 'add':{
+    if(!S.mesa){toast('Primero selecciona una mesa.',1);return}
+    const p=S.prods.find(x=>x.id==a);if(!p||!p.ok){toast('Producto no disponible.',1);return}
+    const l=S.cart.find(x=>x.pid===p.id);l?l.qty=Math.min(99,l.qty+1):S.cart.push({pid:p.id,qty:1,obs:''});break}
+  case 'qty':{const l=S.cart.find(x=>x.pid==a);if(l){l.qty+=+b;if(l.qty<1)S.cart=S.cart.filter(x=>x!==l);if(l.qty>99)l.qty=99}break}
+  case 'rm':S.cart=S.cart.filter(x=>x.pid!=a);break;
+  case 'send':sendOrder();break;
+  case 'sample':
+    S.mesa=3;S.cart=[];[[1,2,''],[2,1,''],[4,2,'Sin hielo']].forEach(([pid,qty,obs])=>S.cart.push({pid,qty,obs}));
+    sendOrder();break;
+  case 'line':{const o=S.orders.find(x=>x.id===a),l=o&&o.lines[+b];if(l){l.est=l.est==='pendiente'?'preparacion':'listo';evt(o,'Cocina: '+l.name+' → '+(l.est==='listo'?'listo':'en preparación'))}break}
+  case 'all':{const o=S.orders.find(x=>x.id===a);if(o){o.lines.forEach(l=>{if(l.est!=='listo')l.est=b});evt(o,'Cocina: pedido '+(b==='listo'?'listo':'en preparación'))}break}
+  case 'pick':S.sel=a;S.err='';S.cust={id:'',name:''};break;
+  case 'pay':payOrder(a);break;
+  case 'ticket':S.ticket={oid:a,pi:+b};break;
+  case 'closeticket':S.ticket=null;break;
+  case 'avail':{const p=S.prods.find(x=>x.id==a);if(p)p.ok=!p.ok;break}
+  case 'reset':S=fresh();S.tab='admin';toast('Demo reiniciada.');break;
+  }
+  renderDemo();
+}
+function sendOrder(){
+  if(!S.mesa){toast('Selecciona una mesa.',1);return}
+  if(!S.cart.length){toast('El pedido está vacío.',1);return}
+  const items=[];
+  for(const l of S.cart){
+    const p=S.prods.find(x=>x.id===l.pid);
+    if(!p){toast('Producto inexistente.',1);return}
+    if(!p.ok){toast(p.n+' ya no está disponible.',1);return}
+    if(!Number.isInteger(l.qty)||l.qty<1||l.qty>99){toast('Cantidad inválida.',1);return}
+    items.push({p,qty:l.qty,obs:(l.obs||'').trim()});
+  }
+  let o=openOrder(S.mesa),add=0;
+  if(o){add=(o.adds=(o.adds||0)+1)}
+  else{S.seq++;o={id:'PED-'+String(S.seq).padStart(6,'0'),mesa:S.mesa,mozo:'Mozo (demo)',t:Date.now(),lines:[],pagos:[],hist:[],cerrado:false,adds:0};S.orders.push(o)}
+  items.forEach(i=>o.lines.push({pid:i.p.id,name:i.p.n,price:i.p.p,qty:i.qty,obs:i.obs,add,est:'pendiente',t:Date.now()}));
+  evt(o,add?'Adición '+add+' enviada por Mozo (demo)':'Pedido registrado por Mozo (demo)');
+  S.cart=[];
+  toast(add?'Adición enviada a '+o.id+'.':o.id+' enviado a cocina y caja.');
+}
+function payOrder(id){
+  const o=S.orders.find(x=>x.id===id);
+  if(!o||total(o)<=0){S.err='El pedido no existe o su importe no es válido.';return}
+  const s=saldo(o);
+  if(s<=0){S.err='Este pedido ya está pagado.';return}
+  const id_=S.cust.id.trim(),nm=S.cust.name.trim();
+  if(S.doc==='Factura'&&(!/^\d{11}$/.test(id_)||!nm)){S.err='La factura requiere un RUC de 11 dígitos y la razón social.';return}
+  if(S.doc==='Boleta'&&id_&&!/^\d{8}$/.test(id_)){S.err='El DNI debe tener 8 dígitos.';return}
+  S.err='';
+  o.pagos.push({monto:s,metodo:S.metodo,doc:S.doc,cust:{id:id_,name:nm},t:Date.now()});
+  evt(o,'Caja: pago '+money(s)+' ('+S.metodo+')');
+  if(saldo(o)<=0)o.cerrado=true;
+  S.ticket={oid:o.id,pi:o.pagos.length-1};
+  S.cust={id:'',name:''};
+  toast('Pago registrado. '+o.id+' ahora figura como pagado.');
+}
+
+/* ============ eventos ============ */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  if(el.classList.contains('modal')&&e.target!==el)return;
+  actions(el.dataset.act,el.dataset.a,el.dataset.b);
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.obs){const l=S.cart.find(x=>x.pid==t.dataset.obs);if(l)l.obs=t.value}
+  else if(t.id==='q'){S.q=t.value;const pos=t.selectionStart;renderDemo();const n=$('#q');if(n){n.focus();n.setSelectionRange(pos,pos)}}
+  else if(t.id==='cid')S.cust.id=t.value;
+  else if(t.id==='cname')S.cust.name=t.value;
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='metodo')S.metodo=t.value;
+  else if(t.id==='doc'){S.doc=t.value;S.err='';renderDemo()}
+});
+$('#resetchk').addEventListener('click',()=>{S.checks={};renderChecks()});
+setInterval(()=>{document.querySelectorAll('[data-since]').forEach(n=>n.textContent=since(+n.dataset.since))},15000);
+
+/* prompt */
+const PROMPT=$('#promptsrc').textContent.trim();
+$('#promptview').textContent=PROMPT;
+$('#toggleprompt').addEventListener('click',e=>{const v=$('#promptview');v.hidden=!v.hidden;e.target.textContent=v.hidden?'Ver texto original':'Ocultar texto original'});
+$('#copyprompt').addEventListener('click',async()=>{
+  const m=$('#copymsg');
+  try{await navigator.clipboard.writeText(PROMPT);m.textContent='Copiado.'}
+  catch(_){$('#promptview').hidden=false;m.textContent='No se pudo copiar automáticamente: selecciona el texto de abajo.'}
+});
+
+/* arranque + conservar estado al republicar */
+function start(d){
+  if(d&&d.S&&d.S.prods)S=Object.assign(fresh(),d.S);
+  renderRoles();renderChecks();renderDemo();
+  try{window.claude?.hot?.snapshot(()=>({S}))}catch(_){}
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
