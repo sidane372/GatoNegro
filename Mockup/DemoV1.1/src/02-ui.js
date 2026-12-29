@@ -77,7 +77,10 @@ function shell(role){
     <div class="userbox"><div class="b">${esc(me.nombre)}</div><div class="sm mut mb">${ROLES[me.rol]} · @${esc(me.usuario)}</div><button class="btn sec s w" data-act="logout">Cerrar sesión</button></div></aside>
     <div class="main">${!persist?'<div class="warnbar">El navegador bloqueó el almacenamiento local: los datos se perderán al recargar la página.</div>':''}
     ${isAdm&&sess.viewAs?`<div class="viewas"><span><b>Vista de demostración:</b> estás viendo el sistema como ${ROLES[sess.viewAs]}. Las operaciones quedan registradas a nombre de ${esc(me.nombre)}.</span> <button class="btn sec s" data-act="viewas" data-id="administrador">Volver al administrador</button></div>`:''}
-    <header class="top"><button class="btn sec s menu" data-act="menu" aria-label="Menú">☰</button><h2>${TITLES[U.view]}</h2><span class="sp mut sm">${esc(db.config.nombre)} · ${tf(Date.now(),{weekday:'short',day:'2-digit',month:'short'})}</span></header>
+    <header class="top"><button class="btn sec s menu" data-act="menu" aria-label="Menú">☰</button><h2>${TITLES[U.view]}</h2>
+      <div class="top-meta"><span class="top-restaurant">${esc(db.config.nombre)}</span><span class="sm mut">${tf(Date.now(),{weekday:'short',day:'2-digit',month:'short'})}</span></div>
+      <div class="top-user"><span class="user-avatar" aria-hidden="true">${esc(me.nombre.trim().charAt(0).toUpperCase())}</span><div><b>${esc(me.nombre)}</b><span>${ROLES[role]}</span></div></div>
+    </header>
     <main class="content">${VIEWS[U.view]()}</main></div></div>`;
 }
 
