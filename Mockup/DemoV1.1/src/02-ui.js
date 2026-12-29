@@ -2,7 +2,7 @@
    Capa 2: estado de interfaz, componentes reutilizables y vistas de
    administración (panel, catálogo, mesas, usuarios, configuración).
    ===================================================================== */
-const U={view:null,nav:false,boot:true,f:{},carts:{},mesaId:null,cat:'Todos',sending:false,tok:{},sel:null,hf:{},modalOk:null,auditQ:''};
+const U={view:null,nav:false,boot:true,f:{},carts:{},mesaId:null,cat:'Todos',sending:false,tok:{},sel:null,hf:{},khf:{},modalOk:null,auditQ:''};
 const LOGO=`<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4l7 5h8l7-5v13c0 6-5 11-11 11S5 23 5 17z" fill="#1d1d20" stroke="#c9a45c" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="11.5" cy="16" rx="2.2" ry="3" fill="#c9a45c"/><ellipse cx="20.5" cy="16" rx="2.2" ry="3" fill="#c9a45c"/><path d="M16 20v2M14 23c1 1 3 1 4 0" stroke="#c9a45c" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>`;
 
 /* ---------- componentes ---------- */
@@ -17,6 +17,9 @@ const chk=(l,n,v)=>`<label class="chk"><input type="checkbox" name="${n}" ${v?'c
 const sw=(on,act,id,lbl)=>`<button class="sw" role="switch" aria-checked="${!!on}" aria-label="${esc(lbl)}" data-act="${act}" data-id="${id}"></button>`;
 const thumb=p=>p.imagen?`<img class="thumb" src="${p.imagen}" alt="">`:`<span class="thumb">${esc(p.nombre[0]||'?').toUpperCase()}</span>`;
 const mesaTxt=id=>{const m=Q.mesa(id);return m?'Mesa '+m.numero:'—'};
+const ESTADOS_MESA={disponible:['Disponible','green'],ocupada:['Ocupada','red'],limpieza:['En limpieza','amber']};
+const mesaEstadoBadge=m=>m?badge(...ESTADOS_MESA[Q.mesaEstado(m)]):'';
+const mesaLeyenda=()=>`<div class="row sm mesa-leyenda mb" aria-label="Estados de las mesas">${Object.entries(ESTADOS_MESA).map(([k,[t]])=>`<span class="mesa-${k}"><i></i>${t}</span>`).join('')}</div>`;
 const val=k=>U.f[k]??'';
 
 /* ---------- toast, modales ---------- */
@@ -27,7 +30,7 @@ function openModal({title,body,submit='Guardar',onSubmit,wide,hideCancel,danger}
   $('#modal').innerHTML=`<div class="modal" data-act="mclose"><form class="mbox ${wide?'wide':''}" data-submit="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" novalidate>
     <h3>${esc(title)}</h3><div id="merr" class="err" role="alert" hidden></div>${body}
     <div class="mact">${hideCancel?'':'<button type="button" class="btn sec" data-act="mclose">Cancelar</button>'}${onSubmit?`<button class="btn ${danger?'danger':''}" type="submit" id="msub">${submit}</button>`:'<button type="button" class="btn sec" data-act="mclose">Cerrar</button>'}</div></form></div>`;
-  const f=$('#modal input:not([type=hidden]):not([type=checkbox]),#modal select');if(f)f.focus();
+  const f=$('#modal input:not([type=hidden]):not([type=checkbox]),#modal select,#modal button');if(f)f.focus();
 }
 const closeModal=()=>{$('#modal').innerHTML='';U.modalOk=null};
 function confirmBox(msg,onYes,ok='Confirmar',danger){openModal({title:'Confirmar',body:`<p style="margin:0">${msg}</p>`,submit:ok,danger,onSubmit:async()=>{await onYes()}})}
@@ -43,11 +46,11 @@ async function run(fn,okMsg){
 const NAV={
   administrador:[['panel','Panel principal'],['pedidos','Pedidos'],['historial','Historial de ventas'],['_','Catálogo'],['categorias','Categorías'],['productos','Productos'],['mesas','Mesas'],['_','Administración'],['usuarios','Usuarios'],['config','Restaurante'],['auditoria','Auditoría']],
   mozo:[['mozo','Mesas y pedidos'],['mispedidos','Mis pedidos']],
-  cocina:[['cocina','Cocina']],
+  cocina:[['cocina','Cocina'],['histCocina','Historial de pedidos']],
   caja:[['caja','Cobros'],['historial','Historial de ventas']],
 };
 const HOME={administrador:'panel',mozo:'mozo',cocina:'cocina',caja:'caja'};
-const TITLES={panel:'Panel principal',pedidos:'Pedidos',historial:'Historial de ventas',categorias:'Categorías',productos:'Productos',mesas:'Mesas',usuarios:'Usuarios',config:'Datos del restaurante',auditoria:'Auditoría',mozo:'Mesas y pedidos',mispedidos:'Mis pedidos',cocina:'Cocina',caja:'Cobros'};
+const TITLES={panel:'Panel principal',pedidos:'Pedidos',historial:'Historial de ventas',categorias:'Categorías',productos:'Productos',mesas:'Mesas',usuarios:'Usuarios',config:'Datos del restaurante',auditoria:'Auditoría',mozo:'Mesas y pedidos',mispedidos:'Mis pedidos',cocina:'Cocina',histCocina:'Historial de pedidos',caja:'Cobros'};
 const VIEWS={};
 
 function render(){
@@ -107,7 +110,7 @@ VIEWS.panel=()=>{
   const vend=r2(pagos.reduce((a,x)=>a+x.monto,0));
   const activos=db.pedidos.filter(p=>p.estado==='abierto');
   const porCobrar=r2(activos.reduce((a,p)=>a+Math.max(0,Q.saldo(p)),0));
-  const mesasAct=db.mesas.filter(m=>m.activa),ocu=mesasAct.filter(m=>Q.abiertoMesa(m.id)).length;
+  const mesasAct=db.mesas.filter(m=>m.activa),ocu=mesasAct.filter(m=>Q.mesaEstado(m)==='ocupada').length;
   const pagados=new Set(pagos.map(x=>x.pedidoId)).size;
   const porHora={};pagos.forEach(x=>{const h=hourOf(x.t);porHora[h]=(porHora[h]||0)+x.monto});
   const hs=Object.keys(porHora).map(Number);const h0=hs.length?Math.min(...hs,10):10,h1=hs.length?Math.max(...hs,21):21,max=Math.max(1,...Object.values(porHora));
@@ -152,7 +155,7 @@ VIEWS.productos=()=>{
     <button class="btn sp" data-act="prodnew">+ Nuevo producto</button></div>
   ${L.length?`<div class="tw"><table><thead><tr><th>Producto</th><th>Categoría</th><th class="r">Precio</th><th>Disponible</th><th>Activo</th><th class="r">Acciones</th></tr></thead><tbody>
   ${L.map(p=>{const c=Q.cat(p.categoriaId);return `<tr><td><div class="row" style="flex-wrap:nowrap">${thumb(p)}<div><div class="b">${esc(p.nombre)}${p.ejemplo?' <span class="badge gray">ejemplo</span>':''}</div><div class="sm mut">${esc(p.descripcion||'')}</div></div></div></td>
-  <td>${c?esc(c.nombre):'—'}</td><td class="r b">${money(p.precio)}</td><td>${sw(p.disponible,'prodisp',p.id,'Disponible '+p.nombre)}<div class="sm mut">${p.disponible?'Disponible':'Agotado'}</div></td><td>${sw(p.activo,'prodtog',p.id,'Activo '+p.nombre)}</td>
+  <td>${c?esc(c.nombre):'—'}</td><td class="r b">${money(p.precio)}${p.usaPresentaciones?`<div class="sm mut">${Q.presentaciones(p).length} presentaciones activas</div>`:''}</td><td>${sw(p.disponible,'prodisp',p.id,'Disponible '+p.nombre)}<div class="sm mut">${p.disponible?'Disponible':'Agotado'}</div></td><td>${sw(p.activo,'prodtog',p.id,'Activo '+p.nombre)}</td>
   <td class="r"><button class="btn sec s" data-act="prodedit" data-id="${p.id}">Editar</button> <button class="btn danger s" data-act="proddel" data-id="${p.id}">Eliminar</button></td></tr>`}).join('')}</tbody></table></div>`
   :empty(db.productos.length?'Ningún producto coincide':'Aún no hay productos',db.productos.length?'':'<p>Registra productos con su precio y categoría para que el mozo pueda venderlos.</p>')}`;
 };
@@ -160,16 +163,30 @@ const prodForm=p=>`<input type="hidden" name="id" value="${p?p.id:''}"><input ty
   ${fld('Nombre','nombre',p?p.nombre:'','maxlength="60" required')}
   <label class="fld"><span>Descripción (opcional)</span><textarea name="descripcion" maxlength="200">${esc(p?p.descripcion||'':'')}</textarea></label>
   <div class="frow">${sel('Categoría','categoriaId',db.categorias.map(c=>[c.id,c.nombre+(c.activa?'':' (inactiva)')]),p?p.categoriaId:(db.categorias[0]||{}).id)}
-  ${fld('Precio de venta (S/)','precio',p?p.precio:'','inputmode="decimal" required')}</div>
+  ${fld('Precio base (S/)','precio',p?p.precio:'','inputmode="decimal" required')}</div>
+  ${chk('Usa presentaciones','usaPresentaciones',p?.usaPresentaciones)}
+  <fieldset class="presentaciones" id="presentaciones" ${p?.usaPresentaciones?'':'hidden'}>
+    <legend>Presentaciones</legend>
+    <p class="sm mut">Cada presentación tiene su propio precio. Desactiva las que ya no se ofrecen.</p>
+    <div id="filasPresentacion">${(p?.presentaciones||[]).map(presentacionFila).join('')}</div>
+    <button type="button" class="btn sec s" data-act="presnew">+ Agregar presentación</button>
+  </fieldset>
   <div class="fld"><span>Imagen (opcional)</span><div class="row" style="flex-wrap:nowrap"><img id="imgprev" class="thumb" style="${p&&p.imagen?'':'display:none'}" src="${p&&p.imagen?p.imagen:''}" alt=""><input type="file" accept="image/*" data-img="1" style="flex:1"><button type="button" class="btn sec s" data-act="imgclear">Quitar</button></div><span class="hint">Se reduce automáticamente para guardarla en el navegador.</span></div>
   ${chk('Disponible (desmarca si está agotado)','disponible',p?p.disponible:true)}${p?chk('Producto activo en el catálogo','activo',p.activo):''}`;
+
+const presentacionFila=(v={})=>`<div class="presentacion" data-presentacion="${esc(v.id||'')}">
+  <div class="frow">${fld('Nombre o capacidad','',v.nombre,'data-nombre maxlength="60" placeholder="Vaso, jarra o 500 ml"')}
+    ${fld('Precio (S/)','',v.precio,'data-precio inputmode="decimal"')}</div>
+  <div class="row"><label class="chk"><input type="checkbox" data-activa ${v.activa!==false?'checked':''}> Activa</label>
+    ${v.id?'':'<button type="button" class="btn sec s sp" data-act="presrm">Quitar</button>'}</div></div>`;
 
 /* ---------- Mesas ---------- */
 VIEWS.mesas=()=>{
   const L=db.mesas.slice().sort((a,b)=>a.numero-b.numero);
   return `<div class="row mb"><p class="mut" style="margin:0">Administra las mesas y su estado operativo.</p><span class="sp row"><button class="btn sec" data-act="meslote">+ Crear varias</button><button class="btn" data-act="mesnew">+ Nueva mesa</button></span></div>
+  ${mesaLeyenda()}
   ${L.length?`<div class="tw"><table><thead><tr><th>Mesa</th><th>Capacidad</th><th>Estado actual</th><th>Habilitada</th><th class="r">Acciones</th></tr></thead><tbody>
-  ${L.map(m=>{const o=Q.abiertoMesa(m.id);return `<tr><td class="b">Mesa ${m.numero}${m.ejemplo?' <span class="badge gray">ejemplo</span>':''}</td><td>${m.capacidad?m.capacidad+' personas':'—'}</td><td>${o?badge('Ocupada · '+o.codigo,'amber'):badge('Disponible','green')}</td><td>${sw(m.activa,'mestog',m.id,'Habilitada mesa '+m.numero)}</td>
+  ${L.map(m=>{const o=Q.ocupacion(m);return `<tr><td class="b">Mesa ${m.numero}${m.ejemplo?' <span class="badge gray">ejemplo</span>':''}</td><td>${m.capacidad?m.capacidad+' personas':'—'}</td><td>${mesaEstadoBadge(m)}${o?` <span class="sm mut">${esc(o.codigo)}</span>`:''}</td><td>${sw(m.activa,'mestog',m.id,'Habilitada mesa '+m.numero)}</td>
   <td class="r"><button class="btn sec s" data-act="mesedit" data-id="${m.id}">Editar</button> <button class="btn danger s" data-act="mesdel" data-id="${m.id}">Eliminar</button></td></tr>`}).join('')}</tbody></table></div>`
   :empty('Aún no hay mesas','<p>Crea las mesas del salón para que los mozos puedan registrar pedidos.</p>')}`;
 };

@@ -2,9 +2,39 @@
    Capa 4: eventos, acciones de la interfaz, sincronización y arranque.
    ===================================================================== */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const toBool=(f,names)=>{const o={};new FormData(f).forEach((v,k)=>o[k]=v);$$('input[type=checkbox]',f).forEach(c=>o[c.name]=c.checked);return o};
-const needSel=()=>{if(!U.sel)fail('Selecciona un pedido.');return Q.ped(U.sel)};
-const saveAndToast=(m)=>toast(m);
+const toBool=f=>{const o={};new FormData(f).forEach((v,k)=>o[k]=v);$$('input[type=checkbox][name]',f).forEach(c=>o[c.name]=c.checked);return o};
+
+function guardarProducto(d,f,mensaje){
+  d.presentaciones=$$('[data-presentacion]',f).map(fila=>({
+    id:fila.dataset.presentacion,nombre:$('[data-nombre]',fila).value,
+    precio:$('[data-precio]',fila).value,activa:$('[data-activa]',fila).checked,
+  }));
+  Api.productoGuardar(d);
+  toast(mensaje);
+}
+
+function agregarAlCarrito(mesaId,pid,presentacionId,cant,pedidoEsperado){
+  refreshDB();
+  const ped=validarPedidoEnMesa(Q.mesa(mesaId)),pedidoId=ped?.id??null;
+  if(pedidoId!==pedidoEsperado)fail('La ocupación cambió. Revisa el pedido de la mesa.');
+  const p=Q.prod(pid);
+  if(!p||!p.activo||!p.disponible||!Q.cat(p.categoriaId)?.activa)fail('Producto no disponible.');
+  const opcion=Q.opcionVenta(p,presentacionId);
+  if(!opcion)fail('Selecciona una presentación disponible.');
+  if(!Number.isInteger(cant)||cant<1||cant>99)fail('Ingresa una cantidad entre 1 y 99.');
+  const c=U.carts[mesaId]||(U.carts[mesaId]={pedidoId,items:[]});
+  if(c.pedidoId!==pedidoId)fail('Descarta el borrador de la atención anterior para continuar.');
+  const linea=c.items.find(l=>l.pid===pid&&l.presentacionId===presentacionId);
+  if(linea){
+    if(linea.cant+cant>99)fail('La cantidad por línea no puede superar 99.');
+    linea.cant+=cant;
+  }else c.items.push({id:uid(),pid,presentacionId,nombre:p.nombre,presentacionNombre:presentacionId?opcion.nombre:null,cant,obs:''});
+}
+
+function actualizarSubtotalPresentacion(f){
+  const opcion=$('[data-precio-opcion]:checked',f),cant=+$('#cantidadPresentacion',f).value;
+  $('#subtotalPresentacion',f).textContent=opcion&&Number.isInteger(cant)&&cant>=1&&cant<=99?money(cant*+opcion.dataset.precioOpcion):'—';
+}
 
 const A={
   nav(el){U.view=el.dataset.id;U.nav=false;if(U.view==='pedidos'||U.view==='historial')U.hf={};render();window.scrollTo(0,0)},
@@ -24,8 +54,10 @@ const A={
   cattog(el){run(()=>Api.categoriaToggle(el.dataset.id))},
   catdel(el){confirmBox('¿Eliminar esta categoría?',()=>{Api.categoriaEliminar(el.dataset.id);toast('Categoría eliminada.')},'Eliminar',true)},
   /* productos */
-  prodnew(){if(!db.categorias.length){toast('Primero crea al menos una categoría.',true);return}openModal({title:'Nuevo producto',body:prodForm(),onSubmit:d=>{Api.productoGuardar(d);toast('Producto creado.')}})},
-  prodedit(el){const p=Q.prod(+el.dataset.id);openModal({title:'Editar producto',body:prodForm(p),onSubmit:d=>{Api.productoGuardar(d);toast('Producto actualizado.')}})},
+  prodnew(){if(!db.categorias.length){toast('Primero crea al menos una categoría.',true);return}openModal({title:'Nuevo producto',body:prodForm(),onSubmit:(d,f)=>guardarProducto(d,f,'Producto creado.')})},
+  prodedit(el){const p=Q.prod(+el.dataset.id);openModal({title:'Editar producto',body:prodForm(p),onSubmit:(d,f)=>guardarProducto(d,f,'Producto actualizado.')})},
+  presnew(){const filas=$('#filasPresentacion');filas.insertAdjacentHTML('beforeend',presentacionFila());$('[data-nombre]',filas.lastElementChild).focus()},
+  presrm(el){el.closest('[data-presentacion]').remove()},
   prodisp(el){run(()=>Api.productoDisp(el.dataset.id))},
   prodtog(el){run(()=>Api.productoToggle(el.dataset.id))},
   proddel(el){confirmBox('¿Eliminar este producto? Si tiene pedidos históricos solo podrás desactivarlo.',()=>{Api.productoEliminar(el.dataset.id);toast('Producto eliminado.')},'Eliminar',true)},
@@ -44,29 +76,51 @@ const A={
   mesa(el){U.mesaId=+el.dataset.id;render()},
   cat(el){U.cat=el.dataset.id;render()},
   add(el){
-    if(!U.mesaId){toast('Primero selecciona una mesa.',true);return}
-    const o=Q.abiertoMesa(U.mesaId);if(o&&Q.esPagado(o)&&!o.adicionAutorizada){toast('El pedido está pagado: requiere autorización del administrador.',true);return}
-    const p=Q.prod(+el.dataset.id);if(!p||!p.disponible){toast('Producto no disponible.',true);return}
-    const c=cartOf(),l=c.find(x=>x.pid===p.id);l?l.cant=Math.min(99,l.cant+1):c.push({pid:p.id,cant:1,obs:''});render()},
-  qty(el){const c=cartOf(),l=c.find(x=>x.pid===+el.dataset.id);if(!l)return;l.cant+=+el.dataset.d;if(l.cant<1)U.carts[U.mesaId]=c.filter(x=>x!==l);if(l.cant>99)l.cant=99;render()},
-  rm(el){U.carts[U.mesaId]=cartOf().filter(x=>x.pid!==+el.dataset.id);render()},
-  async send(){
-    if(U.sending)return;
-    if(!U.mesaId){toast('Selecciona una mesa.',true);return}
-    if(!cartOf().length){toast('Agrega al menos un producto.',true);return}
-    U.sending=true;render();
-    try{
-      await sleep(300);
-      const tk=U.tok['s'+U.mesaId]||(U.tok['s'+U.mesaId]=uid());
-      const r=Api.pedidoEnviar({mesaId:U.mesaId,items:cartOf().map(l=>({productoId:l.pid,cant:l.cant,obs:l.obs})),token:tk});
-      delete U.tok['s'+U.mesaId];U.carts[U.mesaId]=[];
+    const mesaId=U.mesaId,pid=+el.dataset.id;
+    if(!mesaId){toast('Primero selecciona una mesa.',true);return}
+    run(()=>{
+      const ped=validarPedidoEnMesa(Q.mesa(mesaId)),pedidoId=ped?.id??null;
+      const p=Q.prod(pid);
+      if(!p||!p.disponible)fail('Producto no disponible.');
+      if(!p.usaPresentaciones){agregarAlCarrito(mesaId,pid,null,1,pedidoId);return}
+      if(!Q.presentaciones(p).length)fail('Este producto no tiene presentaciones activas.');
+      presentacionModal(p,d=>agregarAlCarrito(mesaId,pid,d.presentacionId,+d.cant,pedidoId));
+    });
+  },
+  qty(el){
+    const l=lineaCart(el.dataset.id);
+    if(!l)return;
+    l.cant=Math.min(99,l.cant+Number(el.dataset.d));
+    if(l.cant<1)A.rm(el);else render();
+  },
+  rm(el){
+    const c=U.carts[U.mesaId];
+    if(c)c.items=c.items.filter(l=>l.id!==el.dataset.id);
+    if(!cartOf().length)delete U.carts[U.mesaId];
+    render();
+  },
+  cartclear(){delete U.carts[U.mesaId];render()},
+  limpiarMesa(el){
+    const id=+el.dataset.id;
+    run(()=>{Api.iniciarLimpieza(id);delete U.carts[id]},'Limpieza iniciada.');
+  },
+  liberarMesa(el){run(()=>Api.habilitarMesa(el.dataset.id),'Mesa habilitada correctamente.')},
+  send(){
+    const mesaId=U.mesaId,c=U.carts[mesaId];
+    if(!c?.items.length)return;
+    run(()=>{
+      const key='s'+mesaId,token=U.tok[key]||(U.tok[key]=uid());
+      const items=c.items.map(l=>({productoId:l.pid,presentacionId:l.presentacionId,cant:l.cant,obs:l.obs}));
+      const r=Api.pedidoEnviar({mesaId,items,token,pedidoEsperado:c.pedidoId});
+      delete U.tok[key];delete U.carts[mesaId];
       toast(r.duplicado?'Este pedido ya había sido enviado.':r.adicion?`Adición ${r.adicion} enviada a cocina (${r.pedido.codigo}).`:`${r.pedido.codigo} enviado a cocina y caja.`);
-    }catch(e){if(e instanceof AppErr)toast(e.message,true);else{console.error(e);toast('Error inesperado: '+e.message,true)}}
-    finally{U.sending=false;render()}
+    });
   },
   /* cocina */
   citem(el){run(()=>Api.cocinaItem(el.dataset.id,el.dataset.e))},
   cped(el){run(()=>Api.cocinaPedido(el.dataset.id,el.dataset.e))},
+  khclear(){U.khf={};render()},
+  khdetalle(el){historialCocinaModal(el.dataset.id)},
   /* caja */
   cflt(el){U.f.cflt=el.dataset.id;render()},
   cpick(el){U.sel=+el.dataset.id;U.f.rec='';U.f.doc='';U.f.cnom='';U.f.cdir='';render()},
@@ -79,7 +133,8 @@ const A={
       const tk=U.tok['p'+id]||(U.tok['p'+id]=uid());
       const r=Api.cobrar({pedidoId:id,metodo,recibido:U.f.rec,tipoDoc:U.f.tipo||'ticket',cliente:{doc:U.f.doc,nombre:U.f.cnom,direccion:U.f.cdir},token:tk});
       delete U.tok['p'+id];U.f.rec='';U.f.doc='';U.f.cnom='';U.f.cdir='';U.f.tipo='ticket';
-      toast('Pago registrado. El pedido figura como pagado en caja y cocina.');
+      const m=Q.mesa(Q.ped(id).mesaId);
+      toast(m&&Q.mesaEstado(m)==='ocupada'&&Q.ocupacion(m)?.id===id?'Pago registrado. La mesa continúa ocupada.':'Pago registrado.');
       U.sending=false;render();ticketModal(r.comp.id);return;
     }catch(e){if(e instanceof AppErr)toast(e.message,true);else{console.error(e);toast('Error inesperado: '+e.message,true)}}
     U.sending=false;render();
@@ -102,13 +157,17 @@ const LIVE=new Set(['pq','mq','cq','aq']);
 function updVuelto(){const n=$('#vuelto');if(!n)return;const p=U.sel&&Q.ped(U.sel);if(!p)return;const rec=Number(String(U.f.rec||'').replace(',','.'));n.textContent=isFinite(rec)&&rec>=Q.saldo(p)&&rec>0?money(rec-Q.saldo(p)):'—'}
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.dataset.obs){const l=cartOf().find(x=>x.pid===+t.dataset.obs);if(l)l.obs=t.value;return}
+  if(t.dataset.obs){const l=lineaCart(t.dataset.obs);if(l)l.obs=t.value;return}
+  if(t.matches('[data-precio-opcion],#cantidadPresentacion')){actualizarSubtotalPresentacion(t.form);return}
+  if(t.dataset.kh&&t.type==='text'){U.khf[t.dataset.kh]=t.value;render();return}
   if(t.dataset.h){U.hf[t.dataset.h]=t.value;render();return}
   if(t.dataset.m){const k=t.dataset.m;if(k==='auditQ')U.auditQ=t.value;else U.f[k]=t.value;
     if(t.id==='rec')updVuelto();else if(LIVE.has(t.id))render()}
 });
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.name==='usaPresentaciones'){const editor=$('#presentaciones',t.form);editor.hidden=!t.checked;return}
+  if(t.dataset.kh){U.khf[t.dataset.kh]=t.value;render();return}
   if(t.dataset.h){U.hf[t.dataset.h]=t.value;render();return}
   if(t.dataset.m&&t.tagName==='SELECT'){U.f[t.dataset.m]=t.value;render();return}
   if(t.dataset.img&&t.files&&t.files[0])resizeImg(t.files[0]);
