@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174e50">
+  <title>El Gato Negro · Demo V2</title>
+  <script>const base = document.createElement('base'); base.href = new URL(location.pathname.endsWith('/mockup') ? 'mockup/' : './', location.href); document.head.append(base);</script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="print"></div>
+  <script src="./demo.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
