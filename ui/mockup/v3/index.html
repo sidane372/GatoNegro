@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#194f50">
+  <title>El Gato Negro · Inventario · DEMO V3</title>
+  <script>const inventoryBase = document.createElement('base'); inventoryBase.href = new URL(location.pathname.endsWith('/v3') ? 'v3/' : './', location.href); document.head.append(inventoryBase);</script>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="v3.css">
+</head>
+<body>
+  <div id="app"></div>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="print"></div>
+  <script src="inventory.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
